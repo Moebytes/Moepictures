@@ -21,6 +21,7 @@ import SetAvatarIcon from "../../assets/svg/setavatar.svg"
 import ParentIcon from "../../assets/svg/parent.svg"
 import GroupIcon from "../../assets/svg/add-group.svg"
 import SnapshotIcon from "../../assets/svg/snapshot.svg"
+import PSDIcon from "../../assets/svg/psd.svg"
 import SplitIcon from "../../assets/svg/split.svg"
 import JoinIcon from "../../assets/svg/join.svg"
 import SplitGroupsIcon from "../../assets/svg/split-groups.svg"
@@ -82,7 +83,7 @@ const MobileInfo: React.FunctionComponent<Props> = (props) => {
     const {session} = useSessionSelector()
     const {setSessionFlag} = useSessionActions()
     const {setTagEditID, setSourceEditID, setPrivatePostID, setLockPostID, setUpscalePostID, setCompressPostID, 
-    setDeletePostID, setTakedownPostID, setChildPostObj, setUndeletePostID, setAppealPostID, setPostInfoID,
+    setDeletePostID, setTakedownPostID, setChildPostObj, setUndeletePostID, setAppealPostID, setPostInfoID, setAttachSourceID,
     setSplitPostID, setJoinPostID, setFlipPostID, setSplitGroupPostID, setJoinGroupPostID, setEditThumbnailID, setAvatarID} = usePostDialogActions()
     const {setActionBanner} = useActiveActions()
     const {setGroupPostID} = useGroupDialogActions()
@@ -611,6 +612,11 @@ const MobileInfo: React.FunctionComponent<Props> = (props) => {
         setEditThumbnailID({post: props.post, order: props.order || 1, unverified: props.unverified})
     }
 
+    const attachSourceFile = async () => {
+        if (!props.post) return
+        setAttachSourceID({post: props.post, order: props.order || 1, unverified: props.unverified})
+    }
+
     const triggerSplit = async () => {
         if (!permissions.isAdmin(session) || !props.post) return
         setSplitPostID({post: props.post, order: props.order || 1})
@@ -963,13 +969,20 @@ const MobileInfo: React.FunctionComponent<Props> = (props) => {
                                     <span className="mobile-option-text">{i18n.sidebar.flipParent}</span>
                                 </span>
                             </div> : null}
-                            {permissions.isMod(session) ? 
+                            {permissions.isMod(session) ? <>
                             <div className="mobileinfo-row">
                                 <span className="mobile-option-tag" onClick={editThumbnail}>
                                     <SnapshotIcon className="mobile-option-icon"/>
                                     <span className="mobile-option-text">{i18n.sidebar.editThumbnail}</span>
                                 </span>
-                            </div> : null}
+                            </div>
+                            <div className="mobileinfo-row">
+                                <span className="mobile-option-tag" onClick={attachSourceFile}>
+                                    <PSDIcon className="mobile-option-icon"/>
+                                    <span className="mobile-option-text">{i18n.sidebar.attachSourceFile}</span>
+                                </span>
+                            </div>
+                            </> : null}
                         </div>
                         <div className="mobileinfo-sub-row">
                             {!props.unverified && permissions.canPrivate(session, props.post, props.artists) ? <div className="mobileinfo-row">

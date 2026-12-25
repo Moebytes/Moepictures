@@ -54,6 +54,7 @@
         "flipParent": "親を反転させる",
         "deleteFavorites": "お気に入りの削除",
         "editThumbnail": "サムネイルの編集",
+        "attachSourceFile": "ソースファイルを添付する",
         "result": "件の結果。",
         "results": "件の結果。",
         "loginRequired": "ログインが必要です。",

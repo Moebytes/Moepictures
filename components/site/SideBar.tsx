@@ -37,6 +37,7 @@ import SetAvatarIcon from "../../assets/svg/setavatar.svg"
 import ParentIcon from "../../assets/svg/parent.svg"
 import GroupIcon from "../../assets/svg/add-group.svg"
 import SnapshotIcon from "../../assets/svg/snapshot.svg"
+import PSDIcon from "../../assets/svg/psd.svg"
 import SplitIcon from "../../assets/svg/split.svg"
 import JoinIcon from "../../assets/svg/join.svg"
 import SplitGroupsIcon from "../../assets/svg/split-groups.svg"
@@ -113,7 +114,7 @@ const SideBar: React.FunctionComponent<Props> = (props) => {
     const {session} = useSessionSelector()
     const {setSessionFlag} = useSessionActions()
     const {setTagEditID, setSourceEditID, setPrivatePostID, setLockPostID, setUpscalePostID, setCompressPostID, 
-    setDeletePostID, setTakedownPostID, setChildPostObj, setUndeletePostID, setAppealPostID, setPostInfoID,
+    setDeletePostID, setTakedownPostID, setChildPostObj, setUndeletePostID, setAppealPostID, setPostInfoID, setAttachSourceID,
     setSplitPostID, setJoinPostID, setFlipPostID, setSplitGroupPostID, setJoinGroupPostID, setEditThumbnailID, setAvatarID} = usePostDialogActions()
     const {saveSearchDialog, deleteAllSaveSearchDialog} = useSearchDialogSelector()
     const {setSaveSearchDialog, setDeleteAllSaveSearchDialog, setEditSaveSearchName, setEditSaveSearchKey, setEditSaveSearchTags} = useSearchDialogActions()
@@ -891,6 +892,11 @@ const SideBar: React.FunctionComponent<Props> = (props) => {
         setEditThumbnailID({post: props.post, order: props.order || 1, unverified: props.unverified})
     }
 
+    const attachSourceFile = async () => {
+        if (!props.post) return
+        setAttachSourceID({post: props.post, order: props.order || 1, unverified: props.unverified})
+    }
+
     const triggerSplit = async () => {
         if (!permissions.isAdmin(session) || !props.post) return
         setSplitPostID({post: props.post, order: props.order || 1})
@@ -1354,13 +1360,20 @@ const triggerFlip = async () => {
                                 <span className="side-info">{i18n.sidebar.addGroup}</span>
                             </span>
                         </div> : null}
-                        {permissions.isMod(session) ? 
+                        {permissions.isMod(session) ? <>
                         <div className="sidebar-row">
                             <span className="tag-hover" onClick={editThumbnail}>
                                 <SnapshotIcon className="sidebar-icon"/>
                                 <span className="side-info">{i18n.sidebar.editThumbnail}</span>
                             </span>
-                        </div> : null}
+                        </div>
+                        <div className="sidebar-row">
+                            <span className="tag-hover" onClick={attachSourceFile}>
+                                <PSDIcon className="sidebar-icon"/>
+                                <span className="side-info">{i18n.sidebar.attachSourceFile}</span>
+                            </span>
+                        </div>
+                        </> : null}
                         {!props.unverified && permissions.isAdmin(session) ? <div className="sidebar-row">
                             <span className="tag-hover" onClick={triggerSplit}>
                                 <SplitIcon className="sidebar-icon"/>

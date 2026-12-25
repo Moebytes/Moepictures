@@ -1432,6 +1432,22 @@ const PostRoutes = (app: Express) => {
         }
     })
 
+    app.post("/api/post/sourcefile", csrfProtection, modLimiter, async (req: Request, res: Response) => {
+        try {
+            let {postID, bytes} = req.body as {postID: string, bytes: number[]}
+            if (Number.isNaN(Number(postID))) return void res.status(400).send("Invalid postID")
+            if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
+            if (!permissions.isMod(req.session)) return void res.status(403).end()
+            let post = await sql.post.post(postID)
+            if (!post) return void res.status(400).send("Invalid postID")
+
+            res.status(200).send("Success")
+        } catch (e) {
+            console.log(e)
+            res.status(400).send("Bad request")
+        }
+    })
+
     app.put("/api/image/source", csrfProtection, postUpdateLimiter, async (req: Request, res: Response) => {
         try {
             let {imageID, altSource, directLink, unverified, reason} = req.body as {imageID: string, altSource: string, 
