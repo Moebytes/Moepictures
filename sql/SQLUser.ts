@@ -64,6 +64,17 @@ export default class SQLUser {
         await SQLQuery.run(query)
     }
 
+    /** Sync gaze history. */
+    public static syncGaze = async (username: string, history: string[], updatedAt: number) => {
+        const query: QueryConfig = {
+            text: `UPDATE users SET "gazeHistory" = $2, "gazeUpdatedAt" = $3
+                   WHERE username = $1 AND ("gazeHistory" IS NULL OR COALESCE("gazeUpdatedAt", 1) < $3) RETURNING username`,
+            values: [username, history, updatedAt]
+        }
+        const result = await SQLQuery.run(query)
+        return result.length > 0
+    }
+
     /** Get gaze history. */
     public static gazeHistory = async (username: string) => {
         const query: QueryConfig = {

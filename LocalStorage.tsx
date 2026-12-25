@@ -172,7 +172,7 @@ const LocalStorage: React.FunctionComponent = () => {
         const syncGaze = () => {
             if (navigator.onLine) functions.gaze.syncGazeHistory(session)
         }
-        syncGaze()
+        if (navigator.onLine) functions.gaze.syncGazeHistory(session, true)
         const timer = window.setInterval(syncGaze, 60 * 1000)
         return () => window.clearInterval(timer)
     }, [session.username])

@@ -10,17 +10,24 @@ import permissions from "../structures/Permissions"
 import {Session} from "../types/Types"
 
 interface GazeSyncState {
+    history: string[]
+    updatedAt: number
     lastSync: number
-    syncedHash?: string
 }
 
 export default class GazeFunctions {
     private static syncInterval = 5 * 60 * 1000
 
+    private static readSyncState = async (key: string) => {
+        const stored = await localforage.getItem<GazeSyncState | string[]>(key)
+        if (stored && !Array.isArray(stored)) return stored
+        return {history: stored ?? [], updatedAt: stored?.length ? 1 : 0, lastSync: 0}
+    }
+
     public static getGazeHistory = async (session: Session) => {
         if (!session.username) return []
-        const history = await localforage.getItem<string[]>(`gazeHistory:${session.username}`)
-        return history ?? []
+        const syncState = await this.readSyncState(`gazeHistory:${session.username}`)
+        return syncState.history
     }
 
     public static saveGazeHistory = async (postID: string, session: Session) => {
@@ -28,9 +35,9 @@ export default class GazeFunctions {
         const key = `gazeHistory:${session.username}`
 
         const save = async () => {
-            const history = await this.getGazeHistory(session)
-            const newHistory = functions.util.appendAndLimit(postID, history, 2000)
-            await localforage.setItem(key, newHistory)
+            const state = await this.readSyncState(key)
+            const history = functions.util.appendAndLimit(postID, state.history, 2000)
+            await localforage.setItem(key, {...state, history, updatedAt: Date.now()})
         }
 
         return navigator.locks.request(key, save)
@@ -39,28 +46,27 @@ export default class GazeFunctions {
     public static clearGazeHistory = async (session: Session) => {
         if (!session.username) return
         const key = `gazeHistory:${session.username}`
-        await navigator.locks.request(key, () => localforage.setItem(key, []))
+        await navigator.locks.request(key, () => localforage.setItem(key, {history: [], updatedAt: Date.now(), lastSync: 0}))
     }
 
     public static syncGazeHistory = async (session: Session, force?: boolean) => {
         if (!session.username || !session.emailVerified || !permissions.isPremium(session)) return
-        const key = `gazeSync:${session.username}`
+        const key = `gazeHistory:${session.username}`
 
-        await navigator.locks.request(key, {ifAvailable: true}, async (lock) => {
-            if (!lock) return
-            const state = await localforage.getItem<GazeSyncState>(key)
+        await navigator.locks.request(key, async () => {
+            const state = await this.readSyncState(key)
             const lastSync = Date.now()
-            if (state && !force && lastSync - state.lastSync < this.syncInterval) return
+            if (!force && lastSync - state.lastSync < this.syncInterval) return
 
-            const history = await localforage.getItem<string[]>(`gazeHistory:${session.username}`)
-            if (!history) return
-            const bytes = new TextEncoder().encode(JSON.stringify(history))
-            const digest = await crypto.subtle.digest("SHA-256", bytes)
-            const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
-            if (hash === state?.syncedHash) return
-
-            await functions.http.post("/api/user/syncgaze", {history}, session)
-            await localforage.setItem(key, {lastSync, syncedHash: hash})
+            const {updatedAt, history} = state
+            const changed = updatedAt > state.lastSync
+            const synced = await functions.http.put("/api/user/syncgaze", {updatedAt, history: changed ? history : undefined}, session)
+            await localforage.setItem(key, {history: synced.history ?? history, updatedAt: synced.updatedAt, lastSync})
+            if (synced.history) {
+                const channel = new BroadcastChannel(key)
+                channel.postMessage("refresh")
+                channel.close()
+            }
         })
     }
 }

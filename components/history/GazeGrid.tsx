@@ -31,6 +31,13 @@ const GazeGrid: React.FunctionComponent<Props> = (props) => {
     const [loading, setLoading] = useState(true)
     const scrollRef = useRef<HTMLDivElement>(null)
     const postCache = useRef(new Map<string, PostFull | null>())
+    const [syncVersion, setSyncVersion] = useState(0)
+
+    useEffect(() => {
+        const channel = new BroadcastChannel(`gazeHistory:${session.username}`)
+        channel.onmessage = () => setSyncVersion((version) => version + 1)
+        return () => channel.close()
+    }, [session.username])
 
     useEffect(() => {
         let cancelled = false
@@ -103,7 +110,8 @@ const GazeGrid: React.FunctionComponent<Props> = (props) => {
             cancelled = true
             observer?.disconnect()
         }
-    }, [props.page, pageAmount, props.query, scroll, props.limit, props.refreshKey])
+    }, [props.page, pageAmount, props.query, scroll, 
+        props.limit, props.refreshKey, syncVersion])
 
     return (
         <>

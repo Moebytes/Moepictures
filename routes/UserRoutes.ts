@@ -106,6 +106,7 @@ const UserRoutes = (app: Express) => {
             delete user.savedSearches
             delete user.themeSettings
             delete user.gazeHistory
+            delete user.gazeUpdatedAt
             delete user.blacklist
             delete user.premiumExpiration
             delete user.showR18
@@ -692,19 +693,23 @@ const UserRoutes = (app: Express) => {
         }
     })
 
-    app.post("/api/user/syncgaze", csrfProtection, gazeLimiter, async (req: Request, res: Response) => {
+    app.put("/api/user/syncgaze", csrfProtection, gazeLimiter, async (req: Request, res: Response) => {
         try {
-            const {history} = req.body as {history: string[]}
+            const {history, updatedAt} = req.body
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!permissions.isPremium(req.session)) return void res.status(402).send("Premium only")
 
-            if (!Array.isArray(history) || history.length > 2000) {
+            if (!Number.isSafeInteger(updatedAt) || updatedAt < 0 || updatedAt > Date.now() + 60000 ||
+                (history !== undefined && (!Array.isArray(history) || history.length > 2000))) {
                 return void res.status(400).send("Invalid gaze history")
+            }
+            if (history && await sql.user.syncGaze(req.session.username, history, updatedAt)) {
+                return void res.json({updatedAt})
             }
             const user = await sql.user.user(req.session.username)
             if (!user) return void res.status(400).send("Bad username")
-            await sql.user.updateUser(req.session.username, "gazeHistory", history)
-            res.status(200).send("Success")
+            const latest = Number(user.gazeUpdatedAt ?? (user.gazeHistory ? 1 : 0))
+            res.json({updatedAt: latest, history: history || latest > updatedAt ? user.gazeHistory : undefined})
         } catch (e) {
             console.log(e)
             res.status(400).send("Bad request")
