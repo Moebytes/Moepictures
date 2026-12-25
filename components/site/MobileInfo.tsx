@@ -976,12 +976,12 @@ const MobileInfo: React.FunctionComponent<Props> = (props) => {
                                     <span className="mobile-option-text">{i18n.sidebar.editThumbnail}</span>
                                 </span>
                             </div>
-                            <div className="mobileinfo-row">
+                            {!props.unverified ? <div className="mobileinfo-row">
                                 <span className="mobile-option-tag" onClick={attachSourceFile}>
                                     <PSDIcon className="mobile-option-icon"/>
                                     <span className="mobile-option-text">{i18n.sidebar.attachSourceFile}</span>
                                 </span>
-                            </div>
+                            </div> : null}
                             </> : null}
                         </div>
                         <div className="mobileinfo-sub-row">

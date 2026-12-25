@@ -51,6 +51,12 @@ export interface Image {
     upscaledImageLink?: string | null
 }
 
+export interface PostAttachment {
+    filekey: string
+    name: string
+    size: number
+}
+
 export interface Post {
     postID: string
     type: PostType
@@ -87,6 +93,7 @@ export interface Post {
     upscaledImages: undefined
     deleted: boolean | null
     deletionDate: string | null
+    attachments?: PostAttachment[] | null
     postCount?: string
     fake?: boolean
 }
@@ -259,6 +266,7 @@ export type PostGetEndpoint<T extends string> =
     T extends "/api/post/pending" ? {params: null, response: UnverifiedPost[]} :
     T extends "/api/post/rejected" ? {params: null, response: UnverifiedPost[]} :
     T extends "/api/post/redirects" ? {params: {postID: string}, response: Redirect[]} :
+    T extends "/api/post/sourcefile" ? {params: {postID: string, filekey: string}, response: Blob} :
     never
 
 export type PostPostEndpoint<T extends string> = 
@@ -273,7 +281,7 @@ export type PostPostEndpoint<T extends string> =
     T extends "/api/post/appeal" ? {params: {postID: string, reason: string}, response: string} :
     T extends "/api/post/metadata" ? {params: {postID: string, order: number}, response: PostMetadata} :
     T extends "/api/thumbnail/regenerate" ? {params: {postID: string}, response: string} :
-    T extends "/api/post/sourcefile" ? {params: {postID: string, bytes: number[]}, response: string} :
+    T extends "/api/post/sourcefile" ? {params: FormData, response: PostAttachment} :
     never
 
 export type PostPutEndpoint<T extends string> = 
@@ -294,4 +302,5 @@ export type PostDeleteEndpoint<T extends string> =
     T extends "/api/post/delete/unverified" ? {params: {postID: string}, response: string} :
     T extends "/api/post/history/delete" ? {params: {postID: string, historyID: string}, response: string} :
     T extends "/api/post/emptybin" ? {params: null, response: string} :
+    T extends "/api/post/sourcefile" ? {params: {postID: string, filekey: string}, response: string} :
     never

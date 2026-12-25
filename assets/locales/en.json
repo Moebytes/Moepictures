@@ -1415,6 +1415,9 @@
             "title": "Set Image Source",
             "request": "Set Image Source Request",
             "reminder": "*Only set an alt source if it differs from the main source"
+        },
+        "attachSource": {
+            "error": "Source files must be under 200MB."
         }
     },
     "help": {

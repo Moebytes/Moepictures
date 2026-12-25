@@ -412,6 +412,22 @@ CREATE TRIGGER delete_tag_trigger
 AFTER DELETE ON "tags" 
 FOR EACH ROW EXECUTE FUNCTION delete_tag_keys();
 
+CREATE OR REPLACE FUNCTION update_post_attachments() RETURNS trigger AS $$
+DECLARE id bigint := COALESCE(NEW."postID", OLD."postID");
+BEGIN
+    PERFORM 1 FROM posts WHERE "postID" = id FOR NO KEY UPDATE;
+    UPDATE posts SET attachments = (
+        SELECT jsonb_agg(to_jsonb(f) - 'postID' ORDER BY filekey)
+        FROM "source files" f WHERE f."postID" = id
+    ) WHERE "postID" = id;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER post_attachments
+AFTER INSERT OR UPDATE OR DELETE ON "source files"
+FOR EACH ROW EXECUTE FUNCTION update_post_attachments();
+
 CREATE OR REPLACE FUNCTION hamming_distance(a text, b text)
 RETURNS int AS $$
 DECLARE

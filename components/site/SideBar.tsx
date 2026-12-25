@@ -1367,12 +1367,12 @@ const triggerFlip = async () => {
                                 <span className="side-info">{i18n.sidebar.editThumbnail}</span>
                             </span>
                         </div>
-                        <div className="sidebar-row">
+                        {!props.unverified ? <div className="sidebar-row">
                             <span className="tag-hover" onClick={attachSourceFile}>
                                 <PSDIcon className="sidebar-icon"/>
                                 <span className="side-info">{i18n.sidebar.attachSourceFile}</span>
                             </span>
-                        </div>
+                        </div> : null}
                         </> : null}
                         {!props.unverified && permissions.isAdmin(session) ? <div className="sidebar-row">
                             <span className="tag-hover" onClick={triggerSplit}>
