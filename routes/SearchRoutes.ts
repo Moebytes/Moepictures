@@ -47,10 +47,17 @@ const SearchRoutes = (app: Express) => {
             const terms = query.trim().split(/ +/g).filter(Boolean)
             const specialPrefixes = [
                 "id:", "pixiv:", "twitter:", "source:", "-source:", "format:", "-format:", "hash:",
-                "favorites:", "user:", "group:", "favgroup:", "history:", "http://", "https://"
+                "favorites:", "user:", "group:", "favgroup:", "history:", "gaze:", "http://", "https://"
             ]
             const specialIndex = terms.findIndex((term) => specialPrefixes.some((prefix) => term.startsWith(prefix)))
             const specialQuery = specialIndex === -1 ? "" : terms.splice(specialIndex, 1)[0]
+            const gazeSearch = specialQuery.startsWith("gaze:")
+            if (gazeSearch) {
+                if (!req.session.username || (specialQuery !== `gaze:${req.session.username}`)) {
+                    if (!permissions.isMod(req.session)) return void res.status(403).send("Unauthorized")
+                }
+                if (!permissions.isPremium(req.session)) return void res.status(402).send("Premium only")
+            }
             const tagQuery = terms.join(" ")
             const tags = terms
             const qualities = functions.tag.mapSpecialQualities(tagQuery)
@@ -152,6 +159,13 @@ const SearchRoutes = (app: Express) => {
                     if (!permissions.isMod(req.session) && username !== req.session.username) return void res.status(403).send("Unauthorized")
                 }
                 result = favgroup.posts.map((p) => ({...p, postCount: favgroup.postCount}))
+            } else if (gazeSearch && req.session.username) {
+                const [g, username] = specialQuery.split(":")
+                const gazeIDs = await sql.user.gazeHistory(username)
+                if (!gazeIDs.length) return void serverFunctions.sendEncrypted([], req, res)
+                const gazeSort = sort === "reverse date" ? "reverse gaze" : sort === "date" ? "gaze" : sort
+                result = await sql.search.searchPostIDs(gazeIDs, tags, type, rating, style, gazeSort,
+                    offset, limit, withTags, showChildren, req.session.username, 180)
             } else if (specialQuery.startsWith("history:")) {
                 const [h, username] = specialQuery.split(":")
                 if (!permissions.isPremium(req.session)) return void res.status(402).send("Premium only")

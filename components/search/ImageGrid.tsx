@@ -71,6 +71,7 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
     const location = useLocation()
     const navigate = useNavigate()
     const query = new URLSearchParams(location.search).get("query") ?? ""
+    const gazeSearch = /(?:^|\s)gaze:/.test(query)
     const page = getPageNumber(location.search)
     const restoredSearch = useRef(location.state?.restoreSearch).current
     const restoredPosts = useRef<PostSearch[]>(location.state?.restorePosts ?? []).current
@@ -159,7 +160,7 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
     const batchOffset = Math.floor((page - 1) * pageAmount / batchSize) * batchSize
     const pageOffset = (page - 1) * pageAmount - batchOffset
 
-    const canRestore = restoreActive && restoredSearch?.mode === "search" && 
+    const canRestore = !gazeSearch && restoreActive && restoredSearch?.mode === "search" &&
         restoredSearch.query === query && (scroll || restoredSearch.offset === batchOffset)
     const restoring = restoreActive && restoredSearch?.query === query &&
         (canRestore || Boolean(overridePosts) || isRandomSearch)
@@ -176,16 +177,16 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
     }
 
     useEffect(() => {
-        if (restoring || (restoredSearch && activeSearch?.query === query)) return
+        if (!gazeSearch && (restoring || (restoredSearch && activeSearch?.query === query))) return
         let active = true
         setActiveSearch(null)
         const updateSearch = async () => {
             let value = query
-            if (value.includes(" ") && !saveSearchFlag) {
+            if (value.includes(" ") && !saveSearchFlag && !gazeSearch) {
                 value = await functions.native.parseSpaceEnabledSearch(value, session, setSessionFlag)
             }
             if (!active) return
-            if (value.startsWith("history:") && (!session.username || !permissions.isPremium(session))) {
+            if ((gazeSearch || value.startsWith("history:")) && (!session.username || !permissions.isPremium(session))) {
                 if (!session.username) {
                     setActionBanner("login-required")
                 } else {
@@ -196,13 +197,22 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
                 setInitialResultLoad(setInitialResultsLoaded)
                 return
             }
+            if (gazeSearch) {
+                const terms = query.trim().split(/\s+/)
+                if (terms.some((term) => term.startsWith("gaze:") && term !== `gaze:${session.username}`)) {
+                    setNoResults(true)
+                    setAfterFirstLoad(true)
+                    setInitialResultLoad(setInitialResultsLoaded)
+                    return
+                }
+            }
             setActiveSearch({query, value})
         }
         updateSearch()
         return () => {
             active = false
         }
-    }, [query, session.username, session.role, saveSearchFlag, restoring])
+    }, [query, session.username, session.role, session.premium, saveSearchFlag, restoring])
 
     useEffect(() => {
         if (!searchFlag) setSearch(query)
@@ -230,7 +240,7 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
         {query: activeQuery ?? "", type: imageType, rating: ratingType, style: styleType,
         sort: functions.validation.parseSort(sortType, sortReverse),
         showChildren, favoriteMode: favSearch, refreshKey, offset: previousPosts.length ? scrollOffset : 0},
-        {skip: searchFlag || submitting || restoring || queryChanging || !scroll ||
+        {refetchOnMountOrArgChange: gazeSearch, skip: searchFlag || submitting || restoring || queryChanging || !scroll ||
         Boolean(overridePosts) || isRandomSearch || (!settingsLoaded || activeQuery === null),
         initialPageParam: {offset: previousPosts.length ? scrollOffset : (page - 1) * pageAmount, limit: scrollLimit}}
     )
@@ -240,7 +250,7 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
         sort: functions.validation.parseSort(sortType, sortReverse),
         showChildren, favoriteMode: favSearch,
         offset: batchOffset, limit: batchSize, refreshKey},
-        {skip: searchFlag || submitting || restoring || queryChanging || scroll ||
+        {refetchOnMountOrArgChange: gazeSearch, skip: searchFlag || submitting || restoring || queryChanging || scroll ||
         Boolean(overridePosts) || isRandomSearch || (!settingsLoaded || activeQuery === null)}
     )
 
@@ -337,6 +347,10 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
     }, [visibleItems, isUpdating, resultsReady])
 
     const randomPosts = async (query?: string, reset = true) => {
+        if (gazeSearch || query?.startsWith("gaze:")) {
+            setRandomFlag(false)
+            return
+        }
         if (randomLoading.current) return
         randomLoading.current = true
         setIsRandomLoading(true)
@@ -346,6 +360,7 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
             const result = await functions.http.get("/api/search/posts", {query: query ?? activeQuery ?? "",
                 type: imageType, rating: ratingType, style: styleType, sort: "random", showChildren,
                 limit: scroll ? scrollLimit : pageAmount, favoriteMode: favSearch}, session, setSessionFlag, true)
+            if (/(?:^|\s)gaze:/.test(previousQuery.current)) return
             setIsRandomSearch(true)
             setRandomResults((prev) => reset || !scroll ? result : [...prev, ...result])
         } finally {
@@ -403,7 +418,7 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
             if (!autoSearch) return
             await randomPosts(query)
         }
-        if (autoSearch && !restoring) {
+        if (autoSearch && !restoring && !gazeSearch) {
             searchLoop()
             interval = window.setInterval(searchLoop, Math.floor(Number(session.autosearchInterval || 3000)))
         }
@@ -524,7 +539,8 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
     useLayoutEffect(() => {
         if (scroll) return props.setImagesLoaded(true)
         props.setImagesLoaded(false)
-        if (submitting || !resultsReady || !visiblePromisesRef.current.length) return
+        if (submitting || !resultsReady) return
+        if (!visiblePromisesRef.current.length) return props.setImagesLoaded(true)
         let active = true
         const promises = [...visiblePromisesRef.current]
         const poll = async () => {

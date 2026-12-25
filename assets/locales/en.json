@@ -1449,6 +1449,7 @@
                     "group:name": " - Search for a group by its name.",
                     "user:user": " - Search for uploads of a user.",
                     "history:user": "- Get your search history (only works on yourself!)",
+                    "gaze:user": "- Search your last synced gaze history (only works on yourself!)",
                     "comments:user": " - (Comments page) get all comments by the user.",
                     "notes:user": " - (Notes page) get all notes by the user.",
                     "threads:user": " - (Forum page) get all threads the user posted in.",
@@ -1942,6 +1943,7 @@
                     "group:name": "- Search for the group.",
                     "user:user": "- Search the user's uploads.",
                     "history:user": "- Search your search history.",
+                    "gaze:user": "- Search your last synced gaze history. Add tags to filter the results.",
                     "comments:user": "- Search a user's comments.",
                     "social:link": "- Search an artist by social link."
                 }

@@ -606,6 +606,8 @@ const HistoryPage: React.FunctionComponent = () => {
 
     const gazeHistoryHeaderClick = () => {
         navigate("/posts")
+        setSearch(`gaze:${session.username}`)
+        setSearchFlag(true)
     }
 
     const syncGazeHistory = () => {

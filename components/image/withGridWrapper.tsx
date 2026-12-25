@@ -528,9 +528,13 @@ const withGridWrapper = (WrappedComponent: React.ForwardRefExoticComponent<GridW
             props.onLoad?.()
         }
 
+        const searchQuery = new URLSearchParams(location.search).get("query") ?? ""
+        const gazeSearch = /(?:^|\s)gaze:/.test(searchQuery)
+
         const handleGazeIntersect = (entries: IntersectionObserverEntry[]) => {
             const entry = entries[0]
             if (entry.isIntersecting && entry.intersectionRatio >= 0.01) {
+                if (gazeSearch) return
                 if (session.username && permissions.isPremium(session)) {
                     functions.gaze.saveGazeHistory(props.post.postID, session)
                 }
@@ -538,14 +542,14 @@ const withGridWrapper = (WrappedComponent: React.ForwardRefExoticComponent<GridW
         }
 
         useEffect(() => {
-            if (!imageLoaded || !visible) return
+            if (gazeSearch || !imageLoaded || !visible) return
             const observer = new IntersectionObserver(handleGazeIntersect, {rootMargin: "0px", threshold: 0.01})
             const element = containerRef.current
             if (element) observer.observe(element)
             return () => {
                 observer.disconnect()
             }
-        }, [props.post, session.username, imageLoaded, visible])
+        }, [props.post, session.username, imageLoaded, visible, gazeSearch])
 
         const cornerIcon = () => {
             if (props.post.private) return (

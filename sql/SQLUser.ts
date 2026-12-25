@@ -64,6 +64,16 @@ export default class SQLUser {
         await SQLQuery.run(query)
     }
 
+    /** Get gaze history. */
+    public static gazeHistory = async (username: string) => {
+        const query: QueryConfig = {
+            text: `SELECT "gazeHistory" FROM users WHERE username = $1`,
+            values: [username]
+        }
+        const result = await SQLQuery.run(query)
+        return result[0]?.gazeHistory ?? []
+    }
+
     /** Get user. */
     public static user = async (username: string) => {
         const query: QueryConfig = {

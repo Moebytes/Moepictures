@@ -52,7 +52,7 @@ export default class GazeFunctions {
             const lastSync = Date.now()
             if (state && !force && lastSync - state.lastSync < this.syncInterval) return
 
-            const history = await this.getGazeHistory(session)
+            const history = await localforage.getItem<string[]>(`gazeHistory:${session.username}`)
             if (!history) return
             const bytes = new TextEncoder().encode(JSON.stringify(history))
             const digest = await crypto.subtle.digest("SHA-256", bytes)
