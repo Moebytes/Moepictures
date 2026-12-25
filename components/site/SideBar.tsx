@@ -742,10 +742,14 @@ const SideBar: React.FunctionComponent<Props> = (props) => {
         return null
     }
 
-    const triggerSearch = () => {
+    const navigateToSearch = () => {
         const params = new URLSearchParams()
         if (search.trim()) params.set("query", search)
         navigate(`/posts${params.size ? `?${params}` : ""}`)
+    }
+
+    const triggerSearch = () => {
+        navigateToSearch()
         setSearchFlag(true)
     }
 
@@ -754,7 +758,7 @@ const SideBar: React.FunctionComponent<Props> = (props) => {
             const posts = await functions.http.get("/api/search/posts", {type: "all", rating: functions.post.isR18(props.post.rating) ? functions.r18() : "all", style: "all", sort: "random"}, session, setSessionFlag)
             navigate(`/post/${posts[0].postID}/${posts[0].slug}`)
         } else {
-            navigate(`/posts`)
+            navigateToSearch()
             setRandomFlag(true)
         }
     }

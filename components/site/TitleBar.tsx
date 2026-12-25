@@ -51,7 +51,8 @@ const TitleBar: React.FunctionComponent<Props> = (props) => {
     useEffect(() => {
         if (headerFlag) {
             setHeaderFlag(false)
-            const text = functions.util.toProperCase(search.trim().split(/ +/g).map((t: string) => {
+            const query = searchState?.query ?? ""
+            const text = functions.util.toProperCase(query.trim().split(/ +/g).map((t: string) => {
                 if (t.startsWith("+-")) return `+-${t.replaceAll("+-", " ").trim()}`
                 if (t.startsWith("-")) return `-${t.replaceAll("-", " ").trim()}`
                 return t.replaceAll("-", " ")

@@ -22,9 +22,9 @@ const TagBanner: React.FunctionComponent = (props) => {
     const {session} = useSessionSelector()
     const {setSessionFlag} = useSessionActions()
     const {mobile} = useLayoutSelector()
-    const {search, sizeType, scroll} = useSearchSelector()
+    const {sizeType, scroll} = useSearchSelector()
     const {setSearch, setSearchFlag} = useSearchActions()
-    const {bannerTags, posts, visiblePosts} = useCacheSelector()
+    const {bannerTags, posts, visiblePosts, searchState} = useCacheSelector()
     const {setBannerTags} = useCacheActions()
     const {page} = usePageSelector()
     const [dragging, setDragging] = useState(false)
@@ -131,7 +131,7 @@ const TagBanner: React.FunctionComponent = (props) => {
     const updateBannerTags = useEffectEvent(async () => {
         const visibleSlice = getVisibleSlice()
         const visibleTags = await functions.tag.parseTags(visibleSlice, session, setSessionFlag, true)
-        const searchTags = search.split(/ +/g).map((s) => s.toLowerCase())
+        const searchTags = (searchState?.query ?? "").split(/ +/g).map((s) => s.toLowerCase())
         const artistTags = [] as TagCount[]
         const characterTags = [] as TagCount[]
         const characterTagsImg = [] as TagCount[]

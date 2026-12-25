@@ -395,7 +395,7 @@ const ImageGrid: React.FunctionComponent<Props> = (props) => {
             clearTimeout(reloadTimer)
             window.removeEventListener("load", onDOMLoaded)
         }
-    }, [])
+    }, [location.search])
 
     useEffect(() => {
         window.clearInterval(interval)
