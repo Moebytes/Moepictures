@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS "users" (
     "liveModelPreview" boolean,
     "savedSearches" jsonb,
     "themeSettings" jsonb,
+    "gazeHistory" text[],
     "blacklist" text,
     "showR18" boolean,
     "premium" boolean,

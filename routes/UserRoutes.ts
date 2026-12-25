@@ -60,6 +60,14 @@ const sessionLimiter = rateLimit({
     handler
 })
 
+const gazeLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator
+})
+
 const userLimiter = rateLimit({
 	windowMs: 60 * 1000,
 	max: 300,
@@ -97,6 +105,7 @@ const UserRoutes = (app: Express) => {
             delete user.liveModelPreview
             delete user.savedSearches
             delete user.themeSettings
+            delete user.gazeHistory
             delete user.blacklist
             delete user.premiumExpiration
             delete user.showR18
@@ -306,6 +315,7 @@ const UserRoutes = (app: Express) => {
                 req.session.liveModelPreview = user.liveModelPreview
                 req.session.savedSearches = user.savedSearches
                 req.session.themeSettings = user.themeSettings
+                req.session.gazeHistory = user.gazeHistory
                 req.session.blacklist = user.blacklist
                 req.session.showR18 = user.showR18
                 req.session.premium = user.premium
@@ -675,6 +685,25 @@ const UserRoutes = (app: Express) => {
             themeSettings["saturation"] = saturation
             themeSettings["lightness"] = lightness
             await sql.user.updateUser(req.session.username, "themeSettings", JSON.stringify(themeSettings))
+            res.status(200).send("Success")
+        } catch (e) {
+            console.log(e)
+            res.status(400).send("Bad request")
+        }
+    })
+
+    app.post("/api/user/syncgaze", csrfProtection, gazeLimiter, async (req: Request, res: Response) => {
+        try {
+            const {history} = req.body as {history: string[]}
+            if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
+            if (!permissions.isPremium(req.session)) return void res.status(402).send("Premium only")
+
+            if (!Array.isArray(history) || history.length > 2000) {
+                return void res.status(400).send("Invalid gaze history")
+            }
+            const user = await sql.user.user(req.session.username)
+            if (!user) return void res.status(400).send("Bad username")
+            await sql.user.updateUser(req.session.username, "gazeHistory", history)
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)

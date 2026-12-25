@@ -14,6 +14,7 @@ const searchDialogSlice = createSlice({
         deleteSearchHistoryID: null as string | null,
         deleteSearchHistoryFlag: false,
         showDeleteAllHistoryDialog: false,
+        showDeleteAllGazeDialog: false,
         saveSearchDialog: false,
         editSaveSearchName: "",
         editSaveSearchKey: "",
@@ -24,6 +25,7 @@ const searchDialogSlice = createSlice({
         setDeleteSearchHistoryID: (state, action) => {state.deleteSearchHistoryID = action.payload},
         setDeleteSearchHistoryFlag: (state, action) => {state.deleteSearchHistoryFlag = action.payload},
         setShowDeleteAllHistoryDialog: (state, action) => {state.showDeleteAllHistoryDialog = action.payload},
+        setShowDeleteAllGazeDialog: (state, action) => {state.showDeleteAllGazeDialog = action.payload},
         setSaveSearchDialog: (state, action) => {state.saveSearchDialog = action.payload},
         setEditSaveSearchName: (state, action) => {state.editSaveSearchName = action.payload},
         setEditSaveSearchKey: (state, action) => {state.editSaveSearchKey = action.payload},
@@ -34,7 +36,7 @@ const searchDialogSlice = createSlice({
 
 const {
     setDeleteSearchHistoryID, setDeleteSearchHistoryFlag, setShowDeleteAllHistoryDialog,
-    setSaveSearchDialog, setEditSaveSearchName,
+    setSaveSearchDialog, setEditSaveSearchName, setShowDeleteAllGazeDialog,
     setEditSaveSearchKey, setEditSaveSearchTags, setDeleteAllSaveSearchDialog
 } = searchDialogSlice.actions
 
@@ -44,6 +46,7 @@ export const useSearchDialogSelector = () => {
         deleteSearchHistoryID: selector((state) => state.searchDialog.deleteSearchHistoryID),
         deleteSearchHistoryFlag: selector((state) => state.searchDialog.deleteSearchHistoryFlag),
         showDeleteAllHistoryDialog: selector((state) => state.searchDialog.showDeleteAllHistoryDialog),
+        showDeleteAllGazeDialog: selector((state) => state.searchDialog.showDeleteAllGazeDialog),
         saveSearchDialog: selector((state) => state.searchDialog.saveSearchDialog),
         editSaveSearchName: selector((state) => state.searchDialog.editSaveSearchName),
         editSaveSearchKey: selector((state) => state.searchDialog.editSaveSearchKey),
@@ -58,6 +61,7 @@ export const useSearchDialogActions = () => {
         setDeleteSearchHistoryID: (state: string | null) => dispatch(setDeleteSearchHistoryID(state)),
         setDeleteSearchHistoryFlag: (state: boolean) => dispatch(setDeleteSearchHistoryFlag(state)),
         setShowDeleteAllHistoryDialog: (state: boolean) => dispatch(setShowDeleteAllHistoryDialog(state)),
+        setShowDeleteAllGazeDialog: (state: boolean) => dispatch(setShowDeleteAllGazeDialog(state)),
         setSaveSearchDialog: (state: boolean) => dispatch(setSaveSearchDialog(state)),
         setEditSaveSearchName: (state: string) => dispatch(setEditSaveSearchName(state)),
         setEditSaveSearchKey: (state: string) => dispatch(setEditSaveSearchKey(state)),

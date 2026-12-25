@@ -12,10 +12,7 @@ import {useRelatedPostsInfiniteQuery} from "../../api"
 import {useNavigate, useLocation} from "react-router-dom"
 import {TrackablePromise} from "../../structures/TrackablePromise"
 import functions from "../../functions/Functions"
-import ScrollIcon from "../../assets/svg/scroll.svg"
-import PagesIcon from "../../assets/svg/pages.svg"
-import SquareIcon from "../../assets/svg/square.svg"
-import SizeIcon from "../../assets/svg/size.svg"
+import GridControls, {useGridSize, useGridPageAmount} from "../site/GridControls"
 import GridImage from "../image/GridImage"
 import GridAnimation from "../image/GridAnimation"
 import GridVideo from "../image/GridVideo"
@@ -24,12 +21,10 @@ import GridModel from "../image/GridModel"
 import GridLive2D from "../image/GridLive2D"
 import PageControls from "../../components/site/PageControls"
 import {PostHistory, PostSearch, PostSearchParams} from "../../types/Types"
-import AnchoredPopup from "../../ui/AnchoredPopup"
 import "./styles/related.less"
 
 const limit = 100
 const scrollLimit = 24
-let pageAmount = 15
 
 interface Props {
     tag: string
@@ -43,19 +38,18 @@ const Related: React.FunctionComponent<Props> = (props) => {
     const {siteHue, siteSaturation, siteLightness, i18n} = useThemeSelector()
     const {mobile} = useLayoutSelector()
     const {setNavigationPosts} = useCacheActions()
-    const {ratingType, tiling, showChildren, scroll, sizeType} = useSearchSelector()
-    const {setSearch, setSearchFlag, cycleTiling, setSizeType} = useSearchActions()
+    const {ratingType, tiling, showChildren, scroll} = useSearchSelector()
+    const {setSearch, setSearchFlag} = useSearchActions()
     const {session} = useSessionSelector()
     const {settingsLoaded} = useActiveSelector()
     const {setRelatedPage} = usePageActions()
-    const [sizeDropdown, setSizeDropdown] = useState(false)
+    const {height, columnWidth} = useGridSize()
     const [allImagesLoaded, setAllImagesLoaded] = useState(false)
     const location = useLocation()
-    const {setScroll} = useSearchActions()
     const [page, setPage] = useState(() => props.count ? getPageNumber(location.search) : 1)
     const [query, setQuery] = useState(() => props.count ? new URLSearchParams(location.search).get("query") ?? "" : "")
-    const [startOffset, setStartOffset] = useState((page - 1) * pageAmount)
-    const sizeRef = useRef<HTMLImageElement>(null)
+    const pageAmount = useGridPageAmount()
+    const startOffset = (page - 1) * pageAmount
     const visiblePromisesRef = useRef<TrackablePromise<void>[]>([])
     const imagePromises = useRef(new Map<string, TrackablePromise<void>>())
     const navigate = useNavigate()
@@ -96,7 +90,7 @@ const Related: React.FunctionComponent<Props> = (props) => {
         const start = (page - 1) * pageAmount - firstOffset
         if (start < 0) return []
         return items.slice(start, start + pageAmount)
-    }, [items, page, scroll, firstOffset])
+    }, [items, page, pageAmount, scroll, firstOffset])
 
     const firstPage = relatedQuery.currentData?.pages[0]
     const totalCount = firstPage?.totalCount ?? 0
@@ -117,15 +111,15 @@ const Related: React.FunctionComponent<Props> = (props) => {
 
     useEffect(() => {
         if (scroll || relatedQuery.isFetching || !relatedQuery.currentData) return
+        if (page > maxPage && totalCount > 0) return setPage(maxPage)
         const start = (page - 1) * pageAmount
         if (start < firstOffset && relatedQuery.hasPreviousPage) {
             relatedQuery.fetchPreviousPage()
         } else if (start + pageAmount > firstOffset + items.length) {
             loadMore()
         }
-    }, [scroll, page, firstOffset, items.length, relatedQuery.isFetching, relatedQuery.currentData])
+    }, [scroll, page, pageAmount, maxPage, totalCount, firstOffset, items.length, relatedQuery.isFetching, relatedQuery.currentData])
 
-    const toggleScroll = () => setScroll(!scroll)
 
     useEffect(() => {
         if (props.count) setRelatedPage(page)
@@ -137,44 +131,6 @@ const Related: React.FunctionComponent<Props> = (props) => {
 
     const getMarginBottom = () => {
         return mobile ? 10 : 30
-    }
-
-    const getSquareSize = () => {
-        if (sizeType === "tiny") {
-            return mobile ? 110 : 130
-        } else if (sizeType === "small") {
-            return mobile ? 160 : 170
-        } else if (sizeType === "medium") {
-            return mobile ? 160 : 220
-        } else if (sizeType === "large") {
-            return mobile ? 360 : 380
-        } else if (sizeType === "massive") {
-            return mobile ? 460 : 480
-        }
-    }
-
-    const getColumnSize = () => {
-        if (tiling !== "column") return undefined
-        if (sizeType === "tiny") return mobile ? 74 : 87
-        if (sizeType === "small") return mobile ? 101 : 121
-        if (sizeType === "medium") return mobile ? 147 : 168
-        if (sizeType === "large") return mobile ? 181 : 268
-        if (sizeType === "massive") return mobile ? 268 : 335
-    }
-
-    const getSize = () => {
-        if (tiling === "square") return getSquareSize()
-        if (sizeType === "tiny") {
-            return mobile ? 110 : 130
-        } else if (sizeType === "small") {
-            return mobile ? 150 : 180
-        } else if (sizeType === "medium") {
-            return mobile ? 220 : 250
-        } else if (sizeType === "large") {
-            return mobile ? 270 : 400
-        } else if (sizeType === "massive") {
-            return mobile ? 400 : 500
-        }
     }
 
     useEffect(() => {
@@ -229,22 +185,22 @@ const Related: React.FunctionComponent<Props> = (props) => {
             const images = post.images.map((image) => functions.link.getImageLink(image, session.upscaledImages))
             if (post.type === "model") {
                 jsx.push(<GridModel key={post.postID} id={post.postID} autoLoad={true} marginBottom={getMarginBottom()}
-                    marginLeft={getMarginLeft()} height={getSize()} borderRadius={4} img={thumb} model={images[0]} post={post} onLoad={promise.resolve}/>)
+                    marginLeft={getMarginLeft()} height={height} borderRadius={4} img={thumb} model={images[0]} post={post} onLoad={promise.resolve}/>)
             } else if (post.type === "live2d") {
                 jsx.push(<GridLive2D key={post.postID} id={post.postID} autoLoad={true} marginBottom={getMarginBottom()}
-                    marginLeft={getMarginLeft()} height={getSize()} borderRadius={4} img={thumb} live2d={images[0]} post={post} onLoad={promise.resolve}/>)
+                    marginLeft={getMarginLeft()} height={height} borderRadius={4} img={thumb} live2d={images[0]} post={post} onLoad={promise.resolve}/>)
             } else if (post.type === "audio") {
                 jsx.push(<GridSong key={post.postID} id={post.postID} autoLoad={true} marginBottom={getMarginBottom()}
-                    marginLeft={getMarginLeft()} height={getSize()} borderRadius={4} img={thumb} audio={images[0]} post={post} onLoad={promise.resolve}/>)
+                    marginLeft={getMarginLeft()} height={height} borderRadius={4} img={thumb} audio={images[0]} post={post} onLoad={promise.resolve}/>)
             } else if (post.type === "video") {
                 jsx.push(<GridVideo key={post.postID} id={post.postID} autoLoad={true} marginBottom={getMarginBottom()} live={liveThumb}
-                    marginLeft={getMarginLeft()} height={getSize()} borderRadius={4} img={thumb} video={images[0]} post={post} onLoad={promise.resolve}/>)
+                    marginLeft={getMarginLeft()} height={height} borderRadius={4} img={thumb} video={images[0]} post={post} onLoad={promise.resolve}/>)
             } else if (post.type === "animation") {
                 jsx.push(<GridAnimation key={post.postID} id={post.postID} autoLoad={true} marginBottom={getMarginBottom()} live={liveThumb}
-                    marginLeft={getMarginLeft()} height={getSize()} borderRadius={4} img={thumb} anim={images[0]} post={post} onLoad={promise.resolve}/>)
+                    marginLeft={getMarginLeft()} height={height} borderRadius={4} img={thumb} anim={images[0]} post={post} onLoad={promise.resolve}/>)
             } else {
                 jsx.push(<GridImage key={post.postID} id={post.postID} autoLoad={true} marginBottom={getMarginBottom()}
-                    marginLeft={getMarginLeft()} height={getSize()} borderRadius={4} img={thumb} original={images[0]} post={post} live={liveThumb}
+                    marginLeft={getMarginLeft()} height={height} borderRadius={4} img={thumb} original={images[0]} post={post} live={liveThumb}
                     comicPages={post.type === "comic" ? images : null} onLoad={promise.resolve}/>)
             }
         }
@@ -279,50 +235,20 @@ const Related: React.FunctionComponent<Props> = (props) => {
 
     return (
         <div className="related" style={{paddingLeft: `${paddingLeft}px`, marginBottom: "10px"}}>
-            {props.count ?
             <div style={{display: "flex", alignItems: "center", marginBottom: "20px"}}>
-                <span className="tag-label" onClick={searchTag} onAuxClick={searchTag}>{i18n.sort.posts}
-                </span><span className="tag-label-alt">{props.count}</span>
-                {scroll ? 
-                <ScrollIcon className="related-icon" onClick={toggleScroll}/> :
-                <PagesIcon className="related-icon" onClick={toggleScroll}/>}
-                <SquareIcon className="related-icon" onClick={() => cycleTiling()}/>
-                <SizeIcon className="related-icon" ref={sizeRef} onClick={() => setSizeDropdown((prev) => !prev)}/>
-            </div> :
-            <div style={{display: "flex", alignItems: "center", marginBottom: "20px"}}>
-                <span className="related-title">{i18n.post.related}</span>
-                {scroll ? 
-                <ScrollIcon className="related-icon" onClick={toggleScroll}/> :
-                <PagesIcon className="related-icon" onClick={toggleScroll}/>}
-                <SquareIcon className="related-icon" onClick={() => cycleTiling()}/>
-                <SizeIcon className="related-icon" ref={sizeRef} onClick={() => setSizeDropdown((prev) => !prev)}/>
-            </div>}
+                {props.count ? <>
+                    <span className="tag-label" onClick={searchTag} onAuxClick={searchTag}>{i18n.sort.posts}</span>
+                    <span className="tag-label-alt">{props.count}</span>
+                </> : <span className="related-title">{i18n.post.related}</span>}
+                <GridControls/>
+            </div>
             <div className={`related-container ${tiling === "column" ? "column-tiling" : ""}`}
                 style={{visibility: allImagesLoaded ? "visible" : "hidden", width: "98%",
-                    columnWidth: getColumnSize(), justifyContent: items.length < 5 ? "flex-start" : "space-evenly"}}>
+                    columnWidth, justifyContent: items.length < 5 ? "flex-start" : "space-evenly"}}>
                 {generateImagesJSX()}
                 {/* <Carousel images={getImages()} set={click} noKey={true} marginLeft={marginLeft} height={200} unlimited={true}/> */}
             </div>
             {!scroll && <PageControls page={page} maxPage={maxPage} setPage={setPage}/>}
-            <AnchoredPopup anchorRef={sizeRef} active={sizeDropdown} placement="bottom" 
-                zIndex={850} className={`related-dropdown ${sizeDropdown ? "" : "hide-related-dropdown"}`} 
-                onClick={() => setSizeDropdown(false)}>
-                <div className="related-dropdown-row" onClick={() => setSizeType("tiny")}>
-                    <span className="related-dropdown-text">{i18n.sortbar.size.tiny}</span>
-                </div>
-                <div className="related-dropdown-row" onClick={() => setSizeType("small")}>
-                    <span className="related-dropdown-text">{i18n.sortbar.size.small}</span>
-                </div>
-                <div className="related-dropdown-row" onClick={() => setSizeType("medium")}>
-                    <span className="related-dropdown-text">{i18n.sortbar.size.medium}</span>
-                </div>
-                <div className="related-dropdown-row" onClick={() => setSizeType("large")}>
-                    <span className="related-dropdown-text">{i18n.sortbar.size.large}</span>
-                </div>
-                <div className="related-dropdown-row" onClick={() => setSizeType("massive")}>
-                    <span className="related-dropdown-text">{i18n.sortbar.size.massive}</span>
-                </div>
-            </AnchoredPopup>
         </div>
     )
 }

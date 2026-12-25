@@ -92,6 +92,7 @@ import ReportReplyDialog from "./thread/ReportReplyDialog"
 import ReportThreadDialog from "./thread/ReportThreadDialog"
 import BanDialog from "./user/BanDialog"
 import DeleteAccountDialog from "./user/DeleteAccountDialog"
+import DeleteAllGazeDialog from "./user/DeleteAllGazeDialog"
 import DeleteAllSaveSearchDialog from "./user/DeleteAllSaveSearchDialog"
 import DeleteAllSearchHistoryDialog from "./user/DeleteAllSearchHistoryDialog"
 import DeleteSearchHistoryDialog from "./user/DeleteSearchHistoryDialog"
@@ -191,6 +192,7 @@ const Dialogs: React.FunctionComponent = () => {
         <ReportThreadDialog/>
         <BanDialog/>
         <DeleteAccountDialog/>
+        <DeleteAllGazeDialog/>
         <DeleteAllSaveSearchDialog/>
         <DeleteAllSearchHistoryDialog/>
         <DeleteSearchHistoryDialog/>

@@ -65,7 +65,7 @@ export default class SQLSearch {
 
     public static boilerplate = (options: {i?: number, tags?: string[], type?: string, rating?: string, style?: string, sort?: string, offset?: number,
         limit?: number, username?: string, showChildren?: boolean, withTags?: boolean, search?: string, favgroupOrder?: boolean, outerSort?: boolean,
-        format?: string, condition?: string, intermLimit?: boolean, session?: ServerSession, pageFirst?: boolean}) => {
+        format?: string, condition?: string, intermLimit?: boolean, session?: ServerSession, pageFirst?: boolean, maxLimit?: number}) => {
         let {i, tags, search, type, rating, style, sort, offset, limit, username, withTags, showChildren,
         favgroupOrder, outerSort, format, condition, intermLimit, session, pageFirst} = options
         if (!i) i = 1
@@ -157,7 +157,8 @@ export default class SQLSearch {
         let limitValue = i
         if (limit) {
             if (!Boolean(session?.apiKey)) {
-                if (Number(limit) > 100) limit = 100
+                const maxLimit = options.maxLimit ?? 100
+                if (Number(limit) > maxLimit) limit = maxLimit
             }
             values.push(limit)
             i++
@@ -250,6 +251,7 @@ export default class SQLSearch {
         const sortType = sort?.replace("reverse ", "") || "date"
         let rank = ""
         if (sortType === "random") rank = `random()`
+        if (sortType === "gaze") rank = `-array_position($1::bigint[], posts."postID")`
         if (sortType === "date") rank = `posts."uploadDate"`
         if (sortType === "posted") rank = `posts.posted`
         if (sortType === "bookmarks") rank = `posts.bookmarks`
@@ -482,10 +484,10 @@ export default class SQLSearch {
     }
 
     public static searchPostIDs = async (postIDs: string[], tags: string[], type: string, rating: string, style: string,
-        sort: string, offset?: number, limit?: number, withTags?: boolean, showChildren?: boolean, username?: string) => {
+        sort: string, offset?: number, limit?: number, withTags?: boolean, showChildren?: boolean, username?: string, maxLimit = 100) => {
         const {postJSON, countJSON, values, countValues} = SQLSearch.boilerplate({
             i: 2, condition: `posts."postID" = ANY ($1)`, tags, type, rating, style, sort,
-            offset, limit, withTags, showChildren, username, intermLimit: true, pageFirst: true
+            offset, limit, maxLimit, withTags, showChildren, username, intermLimit: true, pageFirst: true
         })
         const query: QueryConfig = {
             text: `${postJSON} SELECT post_json.* FROM post_json`,

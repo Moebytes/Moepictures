@@ -1,0 +1,57 @@
+/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+ * Moepictures - A cute and moe anime image board ❤          *
+ * Copyright © 2026 Moebytes <moebytes.com>                  *
+ * Licensed under CC BY-NC 4.0. See license.txt for details. *
+ * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+
+.grid-icon {
+    width: auto;
+    height: 22px;
+    cursor: pointer;
+    margin-left: 10px;
+    color: var(--titleButtons);
+    &:hover {
+        filter: brightness(250%) hue-rotate(40deg);
+    }
+}
+
+.grid-dropdown {
+    position: absolute;
+    z-index: 850;
+    top: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--navbarBG);
+    transform-origin: top;
+    transition: all 0.3s;
+}
+
+.hide-grid-dropdown {
+    transform-origin: top;
+    transform: scaleY(0);
+}
+
+.grid-dropdown-row {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 5px;
+    cursor: pointer;
+    &:hover {
+        filter: brightness(140%);
+    }
+}
+
+.grid-dropdown-text {
+    margin-right: 5px;
+    font-family: "JK Gothic M", sans-serif;
+    font-size: 17px;
+    margin-left: 5px;
+    color: var(--text);
+}
