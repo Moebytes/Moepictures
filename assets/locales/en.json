@@ -256,7 +256,8 @@
         "apply": "Apply",
         "continue": "Continue",
         "appendAll": "Append All",
-        "done": "Done"
+        "done": "Done",
+        "sync": "Sync"
     },
     "history": {
         "post": "Post History",

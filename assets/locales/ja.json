@@ -257,7 +257,8 @@
         "apply": "応募する",
         "continue": "続ける",
         "appendAll": "すべて追加",
-        "done": "完了"
+        "done": "完了",
+        "sync": "同期"
     },
     "history": {
         "post": "投稿履歴",

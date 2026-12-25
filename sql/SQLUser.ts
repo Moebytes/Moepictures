@@ -52,7 +52,7 @@ export default class SQLUser {
         "upscaledImages", "showTagBanner", "downloadPixivID", "showTagTooltips", "showTooltips", "emailVerified", "$2fa", "accountToken",
         "image", "imagePost", "imageHash", "showR18", "savedSearches", "autosearchInterval", "publicFavorites", "showRelated", "lastLogin",
         "postCount", "joinDate", "forceNoteBubbles", "globalMusicPlayer", "blacklist", "cookieConsent", "liveModelPreview", "liveAnimationPreview",
-        "publicTagFavorites", "deletedPosts", "lastNameChange", "deleted", "deletionDate", "themeSettings"]
+        "publicTagFavorites", "deletedPosts", "lastNameChange", "deleted", "deletionDate", "themeSettings", "gazeHistory"]
         
         if (!whitelist.includes(column)) {
             return Promise.reject(`Invalid column: ${column}`)

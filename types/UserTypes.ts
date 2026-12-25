@@ -14,7 +14,7 @@ export type UserUpdateColumns = "username" | "password" | "role" | "ips" |
 "imageHash" | "showR18" | "savedSearches" | "autosearchInterval" | "publicFavorites" | 
 "showRelated" | "lastLogin" | "postCount" | "joinDate" | "forceNoteBubbles" | "globalMusicPlayer" | 
 "blacklist" | "cookieConsent" | "liveModelPreview" | "liveAnimationPreview" | "publicTagFavorites" | 
-"deletedPosts" | "lastNameChange" | "deleted" | "deletionDate" | "themeSettings"
+"deletedPosts" | "lastNameChange" | "deleted" | "deletionDate" | "themeSettings" | "gazeHistory"
 
 export type Require<T> = {
     [K in keyof T]-?: T[K]
@@ -72,6 +72,7 @@ export interface User extends PrunedUser {
     liveAnimationPreview?: boolean
     liveModelPreview?: boolean
     savedSearches?: {[key: string]: string} | null
+    gazeHistory?: string[] | null
     themeSettings?: {[key: string]: string} | null
     blacklist?: string
     showR18?: boolean
@@ -296,6 +297,7 @@ export type UserPostEndpoint<T extends string> =
     T extends "/api/user/promote" ? {params: {username: string, role: UserRole}, response: string} :
     T extends "/api/user/cookieconsent" ? {params: {consent: boolean | null}, response: string} :
     T extends "/api/user/themesettings" ? {params: ThemeSettingParams, response: string} :
+    T extends "/api/user/syncgaze" ? {params: {history: string[]}, response: string} :
     never
 
 export type UserPutEndpoint<T extends string> = 

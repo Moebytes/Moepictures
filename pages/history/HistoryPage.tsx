@@ -42,6 +42,7 @@ import TagIcon from "../../assets/svg/tag-shaded.svg"
 import NoteIcon from "../../assets/svg/note.svg"
 import GroupIcon from "../../assets/svg/group.svg"
 import AliasIcon from "../../assets/svg/all.svg"
+import SyncIcon from "../../assets/svg/sync.svg"
 import permissions from "../../structures/Permissions"
 import PageControls from "../../components/site/PageControls"
 import LoadingSpinner from "../../components/search/LoadingSpinner"
@@ -535,12 +536,17 @@ const HistoryPage: React.FunctionComponent = () => {
                     <span className="history-heading" style={{cursor: "pointer"}} onClick={gazeHistoryHeaderClick}>{i18n.history.gaze}</span>
                 </div>
                 <div className="history-row">
-                    <div className="history-search-container" style={{marginRight: "10px"}} onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>
+                    <div className="history-search-container" onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>
                         <input className="history-search" type="search" spellCheck="false" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} onKeyDown={(event) => event.key === "Enter" ? refreshItems() : null}/>
                         <button className="history-search-button" onClick={() => refreshItems()}>
                             <SearchIcon className="history-search-button-icon"/>
                         </button>
                     </div>
+                    <button className="history-sync-button" onClick={() => syncGazeHistory()}
+                        onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>
+                        {i18n.buttons.sync}
+                        <SyncIcon/>
+                    </button>
                     <GridControls/>
                     <div className="history-item" onClick={() => setShowDeleteAllGazeDialog(!showDeleteAllGazeDialog)}>
                         <DeleteIcon className="history-img-red"/>
@@ -600,6 +606,10 @@ const HistoryPage: React.FunctionComponent = () => {
 
     const gazeHistoryHeaderClick = () => {
         navigate("/posts")
+    }
+
+    const syncGazeHistory = () => {
+        functions.gaze.syncGazeHistory(session, true)
     }
 
     return (

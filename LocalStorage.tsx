@@ -11,6 +11,7 @@ useCacheSelector, useCacheActions, useSessionSelector, useSessionActions, useAct
 useActiveActions} from "./store"
 import {Themes, Tiling, ImageFormat, PostType, PostRating, PostStyle, PostSize, PostSort} from "./types/Types"
 import functions from "./functions/Functions"
+import permissions from "./structures/Permissions"
 
 const lightColorList = {
     "--selection": "#ffe0f4",
@@ -165,6 +166,16 @@ const LocalStorage: React.FunctionComponent = () => {
     const {settingsLoaded} = useActiveSelector()
     const {setSettingsLoaded} = useActiveActions()
     const themeSaveTimeout = useRef<NodeJS.Timeout| null>(null)
+
+    useEffect(() => {
+        if (!session.username || !session.emailVerified || !permissions.isPremium(session)) return
+        const syncGaze = () => {
+            if (navigator.onLine) functions.gaze.syncGazeHistory(session)
+        }
+        syncGaze()
+        const timer = window.setInterval(syncGaze, 60 * 1000)
+        return () => window.clearInterval(timer)
+    }, [session.username])
 
     const initThemeSettings = async () => {
         if (!session.username) return
