@@ -9,6 +9,7 @@ import {useNavigate, useLocation} from "react-router-dom"
 import {useFilterSelector, useInteractionActions, useLayoutSelector, useCacheActions, useThemeSelector, 
 useSearchSelector, useSessionSelector, useFlagSelector, useFlagActions, useSearchActions} from "../../store"
 import functions from "../../functions/Functions"
+import permissions from "../../structures/Permissions"
 import PrivateIcon from "../../assets/svg/lock.svg"
 import MusicNoteIcon from "../../assets/svg/music-note.svg"
 import {PostSearch, GIFFrame} from "../../types/Types"
@@ -526,6 +527,25 @@ const withGridWrapper = (WrappedComponent: React.ForwardRefExoticComponent<GridW
             setImageLoaded(true)
             props.onLoad?.()
         }
+
+        const handleGazeIntersect = (entries: IntersectionObserverEntry[]) => {
+            const entry = entries[0]
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.01) {
+                if (session.username && permissions.isPremium(session)) {
+                    functions.gaze.saveGazeHistory(props.post.postID, session)
+                }
+            }
+        }
+
+        useEffect(() => {
+            if (!imageLoaded || !visible) return
+            const observer = new IntersectionObserver(handleGazeIntersect, {rootMargin: "0px", threshold: 0.01})
+            const element = containerRef.current
+            if (element) observer.observe(element)
+            return () => {
+                observer.disconnect()
+            }
+        }, [props.post, session.username, imageLoaded, visible])
 
         const cornerIcon = () => {
             if (props.post.private) return (

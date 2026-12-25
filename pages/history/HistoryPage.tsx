@@ -30,8 +30,11 @@ import GroupHistoryRow from "../../components/history/GroupHistoryRow"
 import SearchHistoryRow from "../../components/history/SearchHistoryRow"
 import AliasHistoryRow from "../../components/history/AliasHistoryRow"
 import DeletedPostRow from "../../components/history/DeletedPostRow"
+import GridControls from "../../components/site/GridControls"
+import GazeGrid from "../../components/history/GazeGrid"
 import ScrollIcon from "../../assets/svg/scroll.svg"
 import PagesIcon from "../../assets/svg/pages.svg"
+import GazeIcon from "../../assets/svg/gaze.svg"
 import SearchIcon from "../../assets/svg/search.svg"
 import DeleteIcon from "../../assets/svg/delete.svg"
 import PostIcon from "../../assets/svg/post.svg"
@@ -78,6 +81,7 @@ const HistoryPage: React.FunctionComponent = () => {
     const [searchQuery, setSearchQuery] = useState(query)
     const [refreshKey, setRefreshKey] = useState(0)
     const refreshRef = useRef(false)
+    const previousTab = useRef("")
     const navigate = useNavigate()
 
     usePageURL(page, setPage, query, setQuery)
@@ -103,7 +107,7 @@ const HistoryPage: React.FunctionComponent = () => {
             setSidebarText(i18n.sidebar.loginRequired)
         }
         const typeParam = new URLSearchParams(window.location.search).get("type")
-        if (!typeParam) setHistoryTab(permissions.isPremium(session) ? "search" : "post")
+        if (!typeParam) setHistoryTab(permissions.isPremium(session) ? "gaze" : "post")
     }, [session])
 
     useEffect(() => {
@@ -266,13 +270,10 @@ const HistoryPage: React.FunctionComponent = () => {
         setAfterFirstLoad(true)
         setNoResults(visibleItems.length === 0)
     }, [visibleItems])
-
-    const resetState = () => {
-        setPage(1)
-    }
-
     useEffect(() => {
-        resetState()
+        if (!historyTab) return
+        if (previousTab.current && previousTab.current !== historyTab) setPage(1)
+        previousTab.current = historyTab
         refreshItems()
     }, [session, historyTab])
 
@@ -303,6 +304,11 @@ const HistoryPage: React.FunctionComponent = () => {
     }, [historyTab])
 
     const generateHistoryJSX = () => {
+        if (historyTab === "gaze") {
+            if (!session.username || !permissions.isPremium(session)) return null
+            return <GazeGrid key={JSON.stringify([session.username, session.showR18])}
+                page={page} setPage={setPage} query={query} refreshKey={refreshKey} limit={limit}/>
+        }
         const jsx = [] as React.ReactElement[]
         let visible = visibleItems as History[]
         visible = visible.filter((i: any) => i.itemType === historyTab)
@@ -523,6 +529,22 @@ const HistoryPage: React.FunctionComponent = () => {
                 </div></>
             )
         }
+        if (historyTab === "gaze") {
+            return (
+                <><div className="history-row">
+                    <span className="history-heading" style={{cursor: "pointer"}} onClick={gazeHistoryHeaderClick}>{i18n.history.gaze}</span>
+                </div>
+                <div className="history-row">
+                    <div className="history-search-container" onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>
+                        <input className="history-search" type="search" spellCheck="false" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} onKeyDown={(event) => event.key === "Enter" ? refreshItems() : null}/>
+                        <button className="history-search-button" onClick={() => refreshItems()}>
+                            <SearchIcon className="history-search-button-icon"/>
+                        </button>
+                    </div>
+                    <GridControls/>
+                </div></>
+            )
+        }
         if (historyTab === "delete") {
             return (
                 <><div className="history-row">
@@ -564,6 +586,18 @@ const HistoryPage: React.FunctionComponent = () => {
         setSearchFlag(true)
     }
 
+    const gazeHistoryClick = () => {
+        if (permissions.isPremium(session)) {
+            setHistoryTab("gaze")
+        } else {
+            setPremiumRequired(true)
+        }
+    }
+
+    const gazeHistoryHeaderClick = () => {
+        navigate("/posts")
+    }
+
     return (
         <>
         <TitleBar/>
@@ -573,6 +607,9 @@ const HistoryPage: React.FunctionComponent = () => {
             <div className="content" onMouseEnter={() => setEnableDrag(true)}>
                 <div className="history-page">
                     <div className="history-icons">
+                        {historyTab === "gaze" ?
+                        <GazeIcon className="history-icon-pink" onClick={gazeHistoryClick}/> :
+                        <GazeIcon className="history-icon" onClick={gazeHistoryClick}/>}
                         {historyTab === "search" ?
                         <SearchIcon className="history-icon-pink" onClick={searchHistoryClick}/> :
                         <SearchIcon className="history-icon" onClick={searchHistoryClick}/>}

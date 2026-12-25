@@ -184,6 +184,7 @@ const PostPage: React.FunctionComponent = () => {
         if (post?.postID === postID && session.username && permissions.isPremium(session)) {
             if (!viewPromise) {
                 viewPromise = functions.http.post("/api/post/view", {postID: post.postID}, session, setSessionFlag)
+                functions.gaze.saveGazeHistory(post.postID, session)
                 invalidateHistory()
             }
             await viewPromise

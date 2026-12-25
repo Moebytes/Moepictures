@@ -265,6 +265,7 @@
         "note": "Note History",
         "alias": "Alias/Implication History",
         "search": "Search History",
+        "gaze": "Gaze History",
         "delete": "Recycle Bin"
     },
     "mod": {
