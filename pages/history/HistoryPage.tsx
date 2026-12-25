@@ -67,8 +67,8 @@ const HistoryPage: React.FunctionComponent = () => {
     const {setHistoryPage} = usePageActions()
     const {historyFlag} = useFlagSelector()
     const {setHistoryFlag} = useFlagActions()
-    const {showDeleteAllHistoryDialog} = useSearchDialogSelector()
-    const {setShowDeleteAllHistoryDialog} = useSearchDialogActions()
+    const {showDeleteAllHistoryDialog, showDeleteAllGazeDialog} = useSearchDialogSelector()
+    const {setShowDeleteAllHistoryDialog, setShowDeleteAllGazeDialog} = useSearchDialogActions()
     const {permaDeleteAllDialog} = usePostDialogSelector()
     const {setPermaDeleteAllDialog} = usePostDialogActions()
     const {setPremiumRequired} = useMiscDialogActions()
@@ -535,13 +535,17 @@ const HistoryPage: React.FunctionComponent = () => {
                     <span className="history-heading" style={{cursor: "pointer"}} onClick={gazeHistoryHeaderClick}>{i18n.history.gaze}</span>
                 </div>
                 <div className="history-row">
-                    <div className="history-search-container" onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>
+                    <div className="history-search-container" style={{marginRight: "10px"}} onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>
                         <input className="history-search" type="search" spellCheck="false" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} onKeyDown={(event) => event.key === "Enter" ? refreshItems() : null}/>
                         <button className="history-search-button" onClick={() => refreshItems()}>
                             <SearchIcon className="history-search-button-icon"/>
                         </button>
                     </div>
                     <GridControls/>
+                    <div className="history-item" onClick={() => setShowDeleteAllGazeDialog(!showDeleteAllGazeDialog)}>
+                        <DeleteIcon className="history-img-red"/>
+                        {!mobile ? <span className="history-opt-text">{i18n.buttons.deleteAll}</span> : null}
+                    </div>
                 </div></>
             )
         }

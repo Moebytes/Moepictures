@@ -56,10 +56,12 @@ const GazeGrid: React.FunctionComponent<Props> = (props) => {
 
         const loadHistory = async () => {
             let history = await functions.gaze.getGazeHistory(session)
+            if (cancelled) return
 
             const query = props.query.trim().toLowerCase()
             if (query) {
                 await populateCache(history)
+                if (cancelled) return
                 history = history.filter((id) => {
                     const post = cache.get(id)
                     return post?.title?.toLowerCase().includes(query) || 
@@ -76,6 +78,7 @@ const GazeGrid: React.FunctionComponent<Props> = (props) => {
             const loadSlice = async () => {
                 const slice = history.slice(offset, offset + (scroll ? props.limit : pageAmount))
                 await populateCache(slice)
+                if (cancelled) return
                 const posts = slice.flatMap((id) => cache.get(id) ?? [])
                 setPosts((prev) => scroll ? [...prev, ...posts] : posts)
                 setLoading(false)

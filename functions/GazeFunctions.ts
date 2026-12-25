@@ -27,4 +27,10 @@ export default class GazeFunctions {
 
         return navigator.locks.request(key, save)
     }
+
+    public static clearGazeHistory = async (session: Session) => {
+        if (!session.username) return
+        const key = `gazeHistory:${session.username}`
+        return navigator.locks.request(key, () => localforage.removeItem(key))
+    }
 }
