@@ -524,63 +524,15 @@
     }
 }
 
-.attach-source {
-    width: max-content;
-    max-width: 92vw;
-    margin-top: -25px;
-    padding: 16px 20px;
-
-    .dialog-container {
-        gap: 16px;
-    }
-
-    [role="alert"] {
-        max-width: 320px; text-align: center;
-    }
-
-    .source-files {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-wrap: wrap;
-        gap: 12px;
-        max-width: 100%;
-    }
-
-    .source-item {
-        display: grid;
-        max-width: 100%;
-        grid-template-columns: minmax(0, 1fr) auto auto;
-        align-items: center;
-        gap: 8px;
-        padding: 4px 5px 4px 12px;
-        border-radius: 6px;
-        font-size: 16px;
-
-        span {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-    }
-
-    .source-remove {
-        display: grid;
-        place-items: center;
-        width: 32px;
-        height: 32px;
-        border: none;
-        background: transparent;
-        color: var(--text-alt);
-        cursor: pointer;
-
-        svg {
-            width: 13px; 
-            height: 13px;
-        }
-
-        &:hover {
-            filter: brightness(130%);
-        }
-    }
+.dialog-progress {
+    appearance: none;
+    border: none;
+    border-radius: 3px;
+    overflow: hidden;
+    width: 100%;
+    height: 6px;
+    background: var(--inputBG);
+    &::-webkit-progress-bar {background: transparent;}
+    &::-webkit-progress-value {background: var(--buttonBG);}
+    &::-moz-progress-bar {background: var(--buttonBG);}
 }

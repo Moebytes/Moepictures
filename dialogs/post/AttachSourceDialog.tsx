@@ -15,7 +15,7 @@ import {motion, useDragControls} from "framer-motion"
 import "../dialog.less"
 
 const AttachSourceDialog: React.FunctionComponent = (props) => {
-    const {i18n, theme} = useThemeSelector()
+    const {i18n} = useThemeSelector()
     const {setEnableDrag} = useInteractionActions()
     const {setSessionFlag} = useSessionActions()
     const {session} = useSessionSelector()
@@ -25,7 +25,8 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
     const {currentData: post, isError} = useGetPostQuery({postID}, {skip: !postID})
     const attachment = post?.attachments?.[0]
     const [error, setError] = useState("")
-    const [busy, setBusy] = useState(false)
+    const [progress, setProgress] = useState<number | null>(null)
+    const busy = progress !== null
     const fileInput = useRef<HTMLInputElement>(null)
     const controls = useDragControls()
     const invalidatePost = useInvalidatePost()
@@ -44,7 +45,6 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
 
     const changeAttachment = async (file: File) => {
         if (!postID || busy) return
-        setBusy(true)
         try {
             if (file.size > 200 * 1024 * 1024) {
                 setError(i18n.dialogs.attachSource.error)
@@ -54,10 +54,13 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
             const data = new FormData()
             data.append("postID", postID)
             data.append("file", file)
-            await functions.http.postForm("/api/post/sourcefile", data, session, setSessionFlag)
+            setProgress(0)
+            await functions.http.postForm("/api/post/sourcefile", data, session, setSessionFlag, (value) => setProgress(value * 0.95))
+            setProgress(1)
+            await functions.timeout(200)
             invalidatePost(postID)
         } finally {
-            setBusy(false)
+            setProgress(null)
         }
     }
 
@@ -71,13 +74,13 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
         return (
             <div className="dialog">
                 <motion.div drag dragControls={controls} dragListener={false} dragMomentum={false}
-                className="dialog-box attach-source" onMouseEnter={() => setEnableDrag(false)}
-                onMouseLeave={() => setEnableDrag(true)}>
-                    <div className="dialog-container">
+                className="dialog-box" style={{width: "max-content", maxWidth: "92vw", marginTop: "-25px", padding: "16px 20px"}}
+                onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>
+                    <div className="dialog-container" style={{gap: 16}}>
                         <div className="dialog-title-container" onPointerDown={(event) => controls.start(event)}>
                             <span className="dialog-title">{i18n.sidebar.attachSourceFile}</span>
                         </div>
-                        <div className="source-files">
+                        <div className="dialog-center-row" style={{marginTop: 0, gap: 12, flexWrap: "wrap"}}>
                             <button className="dialog-button" disabled={busy} onClick={() => fileInput.current?.click()}>
                                 <UploadIcon className="dialog-button-img-small"/>
                                 <span className="dialog-button-text-small">{i18n.buttons.upload}</span>
@@ -87,18 +90,21 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
                                 event.target.value = ""
                                 if (file) changeAttachment(file)
                             }}/>
-                            {attachment ? 
-                            <div className="source-item dialog-text-small"
-                                style={{backgroundColor: theme.includes("light") ? "white" : "black"}}>
-                                <span title={attachment.name}>{attachment.name}</span>
-                                <span>{functions.util.readableFileSize(attachment.size)}</span>
-                                <button className="source-remove" disabled={busy} onClick={() => deleteAttachment(attachment.filekey)}>
-                                    <XIcon aria-hidden="true"/>
+                            {attachment ? <div className="dialog-icon-container dialog-text-small"
+                            style={{background: "var(--progressBG)", padding: "4px 8px", borderRadius: 6, maxWidth: "100%", fontSize: 16}}>
+                                <span title={attachment.name} style={{overflow: "hidden", 
+                                    textOverflow: "ellipsis", whiteSpace: "nowrap"}}>{attachment.name}</span>
+                                <span style={{marginLeft: 8, 
+                                    whiteSpace: "nowrap"}}>{functions.util.readableFileSize(attachment.size)}</span>
+                                <button disabled={busy} onClick={() => deleteAttachment(attachment.filekey)}
+                                style={{background: "none", border: "none", color: "var(--text-alt)"}}>
+                                    <XIcon className="dialog-x-button" style={{transform: "translateY(-2px)"}}/>
                                 </button>
                             </div> : null}
                         </div>
-                        {error || isError ? <span role="alert" className="dialog-text-small">{error || i18n.toast.error}</span> : null}
-                        <button onClick={() => setAttachSourceID(null)} className="dialog-button">{i18n.buttons.ok}</button>
+                        {busy && <progress className="dialog-progress" value={progress}/>}
+                        {error || isError ? <span className="dialog-validation">{error || i18n.toast.error}</span> : null}
+                        <button disabled={busy} onClick={() => setAttachSourceID(null)} className="dialog-button">{i18n.buttons.ok}</button>
                     </div>
                 </motion.div>
             </div>
