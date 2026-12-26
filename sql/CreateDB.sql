@@ -925,7 +925,7 @@ CREATE INDEX IF NOT EXISTS "idx_note_history_post_order_date" ON "note history" 
 CREATE INDEX IF NOT EXISTS "idx_alias_history_date" ON "alias history" ("date" DESC);
 CREATE INDEX IF NOT EXISTS "idx_implication_history_date" ON "implication history" ("date" DESC);
 CREATE INDEX IF NOT EXISTS "idx_login_history_username_timestamp" ON "login history" ("username", "timestamp" DESC);
-CREATE INDEX IF NOT EXISTS "source files_postID_idx" ON "source files" ("postID");
+CREATE UNIQUE INDEX IF NOT EXISTS "source files_postID_key" ON "source files" ("postID");
 
 CREATE INDEX IF NOT EXISTS "idx_posts_search_guest_date" ON posts ("uploadDate" DESC, "postID" DESC)
     WHERE "parentID" IS NULL AND rating = 'cute' AND (type = 'image' OR type = 'comic') 
