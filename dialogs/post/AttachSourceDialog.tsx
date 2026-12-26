@@ -44,6 +44,24 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
         }
     }, [attachSourceID, session])
 
+    const updateSourceTag = async (append?: boolean) => {
+        if (post?.tags && post.tags.includes("source-available") !== append) {
+            const {type, rating, style, tagGroups} = post
+            const {artists, characters, series} = await functions.tag.tagCategories(post.tags, session, setSessionFlag)
+            const categorized = new Set([...artists, ...characters, ...series].map((t) => t.tag))
+            const tags = post.tags.filter((tag) => !categorized.has(tag) && tag !== "source-available")
+            if (append) tags.push("source-available")
+            await functions.http.put("/api/post/quickedit", {
+                postID, type, rating, style, tags, tagGroups,
+                artists: artists.map((t) => t.tag),
+                characters: characters.map((t) => t.tag),
+                series: series.map((t) => t.tag)
+            }, session, setSessionFlag)
+        }
+        invalidatePost(postID)
+        setPostFlag(postID)
+    }
+
     const changeAttachment = async (file: File) => {
         if (!postID || busy) return
         try {
@@ -59,8 +77,7 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
             await functions.http.postForm("/api/post/sourcefile", data, session, setSessionFlag, (value) => setProgress(value * 0.95))
             setProgress(1)
             await functions.timeout(200)
-            invalidatePost(postID)
-            setPostFlag(postID)
+            await updateSourceTag(true)
         } finally {
             setProgress(null)
         }
@@ -69,8 +86,7 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
     const deleteAttachment = async (file: string) => {
         if (!postID || busy) return
         await functions.http.delete("/api/post/sourcefile", {postID, filekey: file}, session, setSessionFlag)
-        invalidatePost(postID)
-        setPostFlag(postID)
+        await updateSourceTag(false)
     }
 
     if (attachSourceID) {
@@ -84,7 +100,7 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
                             <span className="dialog-title">{i18n.sidebar.attachSourceFile}</span>
                         </div>
                         <div className="dialog-center-row" style={{marginTop: 0, gap: 12, flexWrap: "wrap"}}>
-                            <button className="dialog-button" disabled={busy} onClick={() => fileInput.current?.click()}>
+                            <button className="dialog-button" disabled={busy || !post?.tags} onClick={() => fileInput.current?.click()}>
                                 <UploadIcon className="dialog-button-img-small"/>
                                 <span className="dialog-button-text-small">{i18n.buttons.upload}</span>
                             </button>
