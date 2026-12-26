@@ -169,13 +169,18 @@ const LocalStorage: React.FunctionComponent = () => {
 
     useEffect(() => {
         if (!session.username || !session.emailVerified || !permissions.isPremium(session)) return
-        const syncGaze = () => {
-            if (navigator.onLine) functions.gaze.syncGazeHistory(session)
+        const syncGaze = (force = false) => {
+            if (navigator.onLine) functions.gaze.syncGazeHistory(session, force)
         }
-        if (navigator.onLine) functions.gaze.syncGazeHistory(session, true)
+        const onOnline = () => syncGaze(true)
+        syncGaze(true)
         const timer = window.setInterval(syncGaze, 60 * 1000)
-        return () => window.clearInterval(timer)
-    }, [session.username])
+        window.addEventListener("online", onOnline)
+        return () => {
+            window.clearInterval(timer)
+            window.removeEventListener("online", onOnline)
+        }
+    }, [session.username, session.emailVerified, session.premium, session.role, session.csrfToken])
 
     const initThemeSettings = async () => {
         if (!session.username) return

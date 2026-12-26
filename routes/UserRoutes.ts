@@ -19,7 +19,8 @@ import path from "path"
 import {SignupParams, LoginParams, UserPfpParams, SaveSearchParams, SaveSearchEditParams, 
 ChangeUsernameParams, SearchHistoryParams, ChangePasswordParams, ChangeEmailParams, VerifyEmailParams, 
 ForgotPasswordParams, ResetPasswordParams, UserFavoritesParams, PostSearch, Favgroup, CommentSearch, 
-BanParams, UserRole, EditCounts, UserCommentsParams, User, ForumPostSearchParams, ThemeSettingParams} from "../types/Types"
+BanParams, UserRole, EditCounts, UserCommentsParams, User, ForumPostSearchParams, ThemeSettingParams,
+SyncGazeParams} from "../types/Types"
 
 const signupLimiter = rateLimit({
 	windowMs: 10 * 60 * 1000,
@@ -695,21 +696,18 @@ const UserRoutes = (app: Express) => {
 
     app.put("/api/user/syncgaze", csrfProtection, gazeLimiter, async (req: Request, res: Response) => {
         try {
-            const {history, updatedAt} = req.body
+            const {history, clear = false} = req.body as SyncGazeParams
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!permissions.isPremium(req.session)) return void res.status(402).send("Premium only")
-
-            if (!Number.isSafeInteger(updatedAt) || updatedAt < 0 || updatedAt > Date.now() + 60000 ||
-                (history !== undefined && (!Array.isArray(history) || history.length > 2000))) {
+            if (!Array.isArray(history) || history.length > 2000) {
                 return void res.status(400).send("Invalid gaze history")
             }
-            if (history && await sql.user.syncGaze(req.session.username, history, updatedAt)) {
-                return void res.json({updatedAt})
-            }
-            const user = await sql.user.user(req.session.username)
-            if (!user) return void res.status(400).send("Bad username")
-            const latest = Number(user.gazeUpdatedAt ?? (user.gazeHistory ? 1 : 0))
-            res.json({updatedAt: latest, history: history || latest > updatedAt ? user.gazeHistory : undefined})
+            const synced = history.length || clear
+                ? await sql.user.syncGaze(req.session.username, history, clear)
+                : await sql.user.gazeHistory(req.session.username)
+
+            if (!synced) return void res.status(400).send("Bad username")
+            res.json({history: synced})
         } catch (e) {
             console.log(e)
             res.status(400).send("Bad request")

@@ -36,8 +36,16 @@ const GazeGrid: React.FunctionComponent<Props> = (props) => {
     useEffect(() => {
         const channel = new BroadcastChannel(`gazeHistory:${session.username}`)
         channel.onmessage = () => setSyncVersion((version) => version + 1)
-        return () => channel.close()
-    }, [session.username])
+        const sync = () => {
+            if (navigator.onLine) functions.gaze.syncGazeHistory(session, true)
+        }
+        sync()
+        window.addEventListener("focus", sync)
+        return () => {
+            channel.close()
+            window.removeEventListener("focus", sync)
+        }
+    }, [session.username, session.csrfToken, session.emailVerified])
 
     useEffect(() => {
         let cancelled = false

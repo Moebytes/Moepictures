@@ -145,6 +145,15 @@ export interface UserPfpParams {
     postID?: string
 }
 
+export interface SyncGazeParams {
+    history: string[]
+    clear?: boolean
+}
+
+export interface SyncGazeResponse {
+    history: string[]
+}
+
 export interface SaveSearchParams {
     name: string
     tags: string
@@ -301,7 +310,7 @@ export type UserPostEndpoint<T extends string> =
     never
 
 export type UserPutEndpoint<T extends string> = 
-    T extends "/api/user/syncgaze" ? {params: {history?: string[], updatedAt: number}, response: {history?: string[], updatedAt: number}} :
+    T extends "/api/user/syncgaze" ? {params: SyncGazeParams, response: SyncGazeResponse} :
     T extends "/api/user/savesearch" ? {params: SaveSearchEditParams, response: string} :
     T extends "/api/user/undelete" ? {params: null, response: string} :
     never

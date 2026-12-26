@@ -64,25 +64,29 @@ export default class SQLUser {
         await SQLQuery.run(query)
     }
 
-    /** Sync gaze history. */
-    public static syncGaze = async (username: string, history: string[], updatedAt: number) => {
+    /** Sync newly viewed IDs into gaze history. */
+    public static syncGaze = async (username: string, views: string[], clear: boolean) => {
         const query: QueryConfig = {
-            text: `UPDATE users SET "gazeHistory" = $2, "gazeUpdatedAt" = $3
-                   WHERE username = $1 AND ("gazeHistory" IS NULL OR COALESCE("gazeUpdatedAt", 1) < $3) RETURNING username`,
-            values: [username, history, updatedAt]
+            text: /*sql*/`UPDATE users SET "gazeHistory" = ARRAY(
+                       SELECT id FROM unnest($2::text[] || CASE WHEN $3 THEN '{}'::text[] ELSE "gazeHistory" END)
+                           WITH ORDINALITY AS entries(id, position)
+                       GROUP BY id ORDER BY MIN(position) LIMIT 2000
+                   ) WHERE username = $1 RETURNING "gazeHistory"`,
+            values: [username, views, clear]
         }
         const result = await SQLQuery.run(query)
-        return result.length > 0
+        if (!result[0]) return undefined
+        return (result[0].gazeHistory ?? []) as string[]
     }
 
     /** Get gaze history. */
     public static gazeHistory = async (username: string) => {
         const query: QueryConfig = {
-            text: `SELECT "gazeHistory" FROM users WHERE username = $1`,
+            text: /*sql*/`SELECT "gazeHistory" FROM users WHERE username = $1`,
             values: [username]
         }
         const result = await SQLQuery.run(query)
-        return result[0]?.gazeHistory ?? []
+        return (result[0]?.gazeHistory ?? []) as string[]
     }
 
     /** Get user. */

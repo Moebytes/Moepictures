@@ -81,6 +81,7 @@ const HistoryPage: React.FunctionComponent = () => {
     const [query, setQuery] = useState(new URLSearchParams(location.search).get("query") ?? "")
     const [searchQuery, setSearchQuery] = useState(query)
     const [refreshKey, setRefreshKey] = useState(0)
+    const [syncing, setSyncing] = useState(false)
     const refreshRef = useRef(false)
     const previousTab = useRef("")
     const navigate = useNavigate()
@@ -542,7 +543,7 @@ const HistoryPage: React.FunctionComponent = () => {
                             <SearchIcon className="history-search-button-icon"/>
                         </button>
                     </div>
-                    <button className="history-sync-button" onClick={() => syncGazeHistory()}
+                    <button className="history-sync-button" disabled={syncing} onClick={syncGazeHistory}
                         onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>
                         {i18n.buttons.sync}
                         <SyncIcon/>
@@ -610,8 +611,13 @@ const HistoryPage: React.FunctionComponent = () => {
         setSearchFlag(true)
     }
 
-    const syncGazeHistory = () => {
-        functions.gaze.syncGazeHistory(session, true)
+    const syncGazeHistory = async () => {
+        try {
+            setSyncing(true)
+            await functions.gaze.syncGazeHistory(session, true)
+        } finally {
+            setSyncing(false)
+        }
     }
 
     return (
