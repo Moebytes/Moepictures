@@ -6,7 +6,7 @@
 
 import React, {useEffect, useRef, useState} from "react"
 import {useThemeSelector, useInteractionActions, useSessionSelector, useSessionActions,
-usePostDialogSelector, usePostDialogActions} from "../../store"
+usePostDialogSelector, usePostDialogActions, useFlagActions} from "../../store"
 import {useGetPostQuery, useInvalidatePost} from "../../api"
 import functions from "../../functions/Functions"
 import XIcon from "../../assets/svg/x-button.svg"
@@ -29,6 +29,7 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
     const busy = progress !== null
     const fileInput = useRef<HTMLInputElement>(null)
     const controls = useDragControls()
+    const {setPostFlag} = useFlagActions()
     const invalidatePost = useInvalidatePost()
 
     useEffect(() => {
@@ -59,6 +60,7 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
             setProgress(1)
             await functions.timeout(200)
             invalidatePost(postID)
+            setPostFlag(postID)
         } finally {
             setProgress(null)
         }
@@ -68,6 +70,7 @@ const AttachSourceDialog: React.FunctionComponent = (props) => {
         if (!postID || busy) return
         await functions.http.delete("/api/post/sourcefile", {postID, filekey: file}, session, setSessionFlag)
         invalidatePost(postID)
+        setPostFlag(postID)
     }
 
     if (attachSourceID) {

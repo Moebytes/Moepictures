@@ -494,6 +494,7 @@
         "note": "Note",
         "wiki": "Wiki",
         "buyLink": "Buy Link",
+        "sourceFile": "Source File",
         "status": "Status",
         "newEmail": "New Email",
         "offset": "Offset",

@@ -1435,13 +1435,20 @@ const PostRoutes = (app: Express) => {
 
     app.get("/api/post/sourcefile", postLimiter, async (req: Request, res: Response) => {
         try {
-            if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             const postID = req.query.postID as string
             const filekey = req.query.filekey as string
-            let post = await sql.post.post(postID)
+            const post = await sql.post.post(postID)
             if (!post) return void res.status(400).send("Invalid postID")
 
             const r18 = functions.post.isR18(post.rating)
+            if (!req.session.username && post.rating !== functions.r13()) return void res.status(403).end()
+            if (r18 && !req.session.showR18) return void res.status(404).end()
+            if ((post.hidden || post.deleted) && !permissions.isMod(req.session)) return void res.status(404).end()
+            if (post.private) {
+                const categories = await serverFunctions.tags.tagCategories(post.tags)
+                if (!permissions.canPrivate(req.session, post, categories.artists)) return void res.status(403).end()
+            }
+
             const attachment = post.attachments?.find((item) => item.filekey === filekey)
             if (!attachment) return void res.status(404).end()
 
