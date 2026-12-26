@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS "posts" (
     "private" boolean,
     "deleted" boolean,
     "deletionDate" timestamptz,
+    "attachments" jsonb,
     "hasOriginal" boolean,
     "hasUpscaled" boolean
 );
@@ -138,6 +139,13 @@ CREATE TABLE IF NOT EXISTS "unverified posts" (
     "imageLinks" jsonb,
     "imageChanged" boolean,
     "changes" jsonb
+);
+
+CREATE TABLE IF NOT EXISTS "source files" (
+    "postID" bigint NOT NULL REFERENCES posts ("postID") ON UPDATE CASCADE ON DELETE CASCADE,
+    "filekey" text NOT NULL,
+    "name" text,
+    "size" int
 );
 
 CREATE TABLE IF NOT EXISTS "images" (
@@ -917,6 +925,7 @@ CREATE INDEX IF NOT EXISTS "idx_note_history_post_order_date" ON "note history" 
 CREATE INDEX IF NOT EXISTS "idx_alias_history_date" ON "alias history" ("date" DESC);
 CREATE INDEX IF NOT EXISTS "idx_implication_history_date" ON "implication history" ("date" DESC);
 CREATE INDEX IF NOT EXISTS "idx_login_history_username_timestamp" ON "login history" ("username", "timestamp" DESC);
+CREATE INDEX IF NOT EXISTS "source files_postID_idx" ON "source files" ("postID");
 
 CREATE INDEX IF NOT EXISTS "idx_posts_search_guest_date" ON posts ("uploadDate" DESC, "postID" DESC)
     WHERE "parentID" IS NULL AND rating = 'cute' AND (type = 'image' OR type = 'comic') 

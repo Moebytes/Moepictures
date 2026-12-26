@@ -7,7 +7,8 @@
 import {QueryArrayConfig, QueryConfig} from "pg"
 import SQLQuery from "./SQLQuery"
 import functions from "../functions/Functions"
-import {PostFull, UnverifiedPost, MiniTag, ChildPost, Image, PostUpdateColumns, ImageUpdateColumns} from "../types/Types"
+import {PostAttachment, PostFull, UnverifiedPost, MiniTag, ChildPost, Image, 
+PostUpdateColumns, ImageUpdateColumns} from "../types/Types"
 
 export default class SQLPost {
     /** Create a new post. */
@@ -513,6 +514,24 @@ export default class SQLPost {
         const query: QueryConfig = {
         text: functions.multiTrim(/*sql*/`DELETE FROM "unverified images" WHERE "unverified images"."imageID" = $1`),
         values: [imageID]
+        }
+        await SQLQuery.run(query)
+    }
+
+    public static addSourceFile = async (postID: string, file: PostAttachment) => {
+        const query: QueryConfig = {
+            text: /*sql*/`INSERT INTO "source files" ("postID", filekey, name, size)
+                VALUES ($1, $2, $3, $4) ON CONFLICT ("postID") DO UPDATE
+                SET filekey = EXCLUDED.filekey, name = EXCLUDED.name, size = EXCLUDED.size`,
+            values: [postID, file.filekey, file.name, file.size]
+        }
+        await SQLQuery.run(query)
+    }
+
+    public static deleteSourceFile = async (postID: string, filekey: string) => {
+        const query: QueryConfig = {
+            text: /*sql*/`DELETE FROM "source files" WHERE "postID" = $1 AND filekey = $2`,
+            values: [postID, filekey]
         }
         await SQLQuery.run(query)
     }

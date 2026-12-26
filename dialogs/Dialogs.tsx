@@ -48,6 +48,7 @@ import OCRDialog from "./note/OCRDialog"
 import RevertNoteHistoryDialog from "./note/RevertNoteHistoryDialog"
 import SaveNoteDialog from "./note/SaveNoteDialog"
 import AppealPostDialog from "./post/AppealPostDialog"
+import AttachSourceDialog from "./post/AttachSourceDialog"
 import BulkDeleteDialog from "./post/BulkDeleteDialog"
 import BulkTagEditDialog from "./post/BulkTagEditDialog"
 import CompressPostDialog from "./post/CompressPostDialog"
@@ -148,6 +149,7 @@ const Dialogs: React.FunctionComponent = () => {
         <RevertNoteHistoryDialog/>
         <SaveNoteDialog/>
         <AppealPostDialog/>
+        <AttachSourceDialog/>
         <BulkDeleteDialog/>
         <BulkTagEditDialog/>
         <CompressPostDialog/>

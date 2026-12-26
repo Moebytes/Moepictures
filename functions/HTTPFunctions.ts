@@ -171,20 +171,33 @@ export default class HTTPFunctions {
     }
 
     public static postForm = async <T extends string>(endpoint: T, data: PostEndpoint<T>["params"], session: Session, 
-        setSessionFlag?: (value: boolean) => void) => {
-        const headers = {"x-csrf-token": session.csrfToken}
-        try {
-            let body = data as FormData
-            let response = await fetch(endpoint, {method: "POST", headers, credentials: "include", body})
-            let text = await response.text()
+        setSessionFlag?: (value: boolean) => void, onProgress?: (value: number) => void) => {
+        const body = data as FormData
+        let text: string
+        if (onProgress) {
+            text = await new Promise<string>((resolve, reject) => {
+                const xhr = new XMLHttpRequest()
+                xhr.open("POST", endpoint)
+                xhr.withCredentials = true
+                xhr.setRequestHeader("x-csrf-token", session.csrfToken)
+                xhr.upload.onprogress = ({loaded, total}) => {
+                    if (total) onProgress(loaded / total)
+                }
+                xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? 
+                    resolve(xhr.responseText) : reject(new Error(xhr.responseText))
+                xhr.onerror = xhr.onabort = () => reject(new Error("Upload failed"))
+                xhr.send(body)
+            })
+        } else {
+            const headers = {"x-csrf-token": session.csrfToken}
+            const response = await fetch(endpoint, {method: "POST", headers, credentials: "include", body})
+            text = await response.text()
             if (!response.ok) throw new Error(text)
-            try {
-                text = JSON.parse(text)
-            } catch {}
-            return text as PostEndpoint<T>["response"]
-        } catch (err: any) {
-            return Promise.reject(err)
         }
+        try {
+            text = JSON.parse(text)
+        } catch {}
+        return text as PostEndpoint<T>["response"]
     }
 
     public static put = async <T extends string>(endpoint: T, data: PutEndpoint<T>["params"], session: Session, 

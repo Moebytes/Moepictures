@@ -31,6 +31,10 @@ export default class LinkFunctions {
     public static getUpscaledImageHistoryPath = (postID: string, key: number, order: number, filename: string) => {
         return `history/post/${postID}/upscaled/${key}/${postID}-${order}-${filename}`
     }
+    
+    public static getSourceFilePath = (filekey: string) => {
+        return `source file/${filekey}`
+    }
 
     public static getImageLink = (image: Image, upscaled?: boolean) => {
         if (!image.filename && !image.upscaledFilename) return ""

@@ -54,6 +54,7 @@
         "flipParent": "親を反転させる",
         "deleteFavorites": "お気に入りの削除",
         "editThumbnail": "サムネイルの編集",
+        "attachSourceFile": "ソースファイルを添付する",
         "result": "件の結果。",
         "results": "件の結果。",
         "loginRequired": "ログインが必要です。",
@@ -494,6 +495,7 @@
         "note": "メモ",
         "wiki": "ウィキ",
         "buyLink": "リンク購入",
+        "sourceFile": "ソースファイル",
         "status": "ステータス",
         "newEmail": "新規メール",
         "offset": "オフセット",
@@ -1416,6 +1418,9 @@
             "title": "画像ソースの設定",
             "request": "画像ソース設定リクエスト",
             "reminder": "*メインソースと異なる場合にのみ代替ソースを設定してください"
+        },
+        "attachSource": {
+            "error": "ソースファイルのサイズは200MB未満でなければなりません。"
         }
     },
     "help": {

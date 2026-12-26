@@ -21,6 +21,7 @@ import CutenessMeter from "../../components/post/CutenessMeter"
 import Comments from "../../components/post/Comments"
 import Commentary from "../../components/post/Commentary"
 import BuyLink from "../../components/post/BuyLink"
+import SourceFile from "../../components/post/SourceFile"
 import functions from "../../functions/Functions"
 import Carousel from "../../components/site/Carousel"
 import Parent from "../../components/post/Parent"
@@ -766,6 +767,7 @@ const PostPage: React.FunctionComponent = () => {
                     meta={tagCategories?.meta} tagGroups={tagGroupCategories}/> : null}
                     {post && session.username && !session.banned ? <CutenessMeter post={post}/> : null}
                     {post?.buyLink ? <BuyLink link={post.buyLink}/> : null}
+                    {post && !historyID && !("historyID" in post) ? <SourceFile post={post}/> : null}
                     {post?.commentary ? <Commentary text={post.commentary} translated={post.englishCommentary}/> : null}
                     {post && tagCategories && artistPosts.length ? <ArtistWorks tag={tagCategories.artists[0].tag} posts={artistPosts}/> : null}
                     {post ? <Comments post={post}/> : null}

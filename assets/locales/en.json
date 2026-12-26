@@ -54,6 +54,7 @@
         "flipParent": "Flip Parent",
         "deleteFavorites": "Delete Favorites",
         "editThumbnail": "Edit Thumbnail",
+        "attachSourceFile": "Attach Source File",
         "result": "result.",
         "results": "results.",
         "loginRequired": "Login required.",
@@ -493,6 +494,7 @@
         "note": "Note",
         "wiki": "Wiki",
         "buyLink": "Buy Link",
+        "sourceFile": "Source File",
         "status": "Status",
         "newEmail": "New Email",
         "offset": "Offset",
@@ -1414,6 +1416,9 @@
             "title": "Set Image Source",
             "request": "Set Image Source Request",
             "reminder": "*Only set an alt source if it differs from the main source"
+        },
+        "attachSource": {
+            "error": "Source files must be under 200MB."
         }
     },
     "help": {

@@ -523,3 +523,16 @@
         height: 20px;
     }
 }
+
+.dialog-progress {
+    appearance: none;
+    border: none;
+    border-radius: 3px;
+    overflow: hidden;
+    width: 100%;
+    height: 6px;
+    background: var(--inputBG);
+    &::-webkit-progress-bar {background: transparent;}
+    &::-webkit-progress-value {background: var(--buttonBG);}
+    &::-moz-progress-bar {background: var(--buttonBG);}
+}

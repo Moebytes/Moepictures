@@ -116,7 +116,7 @@ export default class ServerFiles {
             let body = undefined as Buffer | Uint8Array | undefined
             let key = upscaled ? upscaledKey : originalKey
 
-            if (publicBucket) {
+            if (publicBucket && !file.startsWith("source file/")) {
                 body = await axios.get(functions.util.appendURLParams(`${publicBucket}/${encodeURIComponent(key)}`, {hash: pixelHash}), 
                 {responseType: "arraybuffer"}).then((r) => r.data).catch(() => null)
             } else {
@@ -214,6 +214,7 @@ export default class ServerFiles {
             let oldFolder = oldR18 ? localR18 : local
             let newFolder = newR18 ? localR18 : local
             try {
+                fs.mkdirSync(path.dirname(`${newFolder}/${newFile}`), {recursive: true})
                 fs.renameSync(`${oldFolder}/${oldFile}`, `${newFolder}/${newFile}`)
             } catch {}
             return
@@ -378,6 +379,7 @@ export default class ServerFiles {
     }
 
     public static appendImageLinks = <T extends PostSearch | PostFull | Post>(post: T) => {
+        if (post.attachments === null) delete post.attachments
         if (functions.config.useLocalFiles()) return post
         if (!functions.config.useCDNLinks()) return post
 

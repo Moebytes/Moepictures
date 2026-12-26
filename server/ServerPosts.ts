@@ -104,6 +104,10 @@ export default class ServerPosts {
             }
         }
         if (oldR18 !== newR18) {
+            for (const attachment of post.attachments || []) {
+                const file = functions.link.getSourceFilePath(attachment.filekey)
+                await serverFunctions.files.renameFile(file, file, oldR18, newR18)
+            }
             serverFunctions.files.renameFolder(`history/post/${post.postID}`, `history/post/${post.postID}`, oldR18, newR18)
         }
     }
@@ -231,6 +235,9 @@ export default class ServerPosts {
 
     public static deletePost = async (post: DeletedPost | PostCuteness) => {
         let r18 = functions.post.isR18(post.rating)
+        for (const attachment of post.attachments || []) {
+            await serverFunctions.files.deleteFile(functions.link.getSourceFilePath(attachment.filekey), r18)
+        }
         await sql.post.deletePost(post.postID)
         for (let i = 0; i < post.images.length; i++) {
             const file = functions.link.getImagePath(post.images[i].type, post.postID, post.images[i].order, post.images[i].filename)

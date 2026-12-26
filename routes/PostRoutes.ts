@@ -10,6 +10,7 @@ import sql from "../sql/SQLQuery"
 import functions from "../functions/Functions"
 import permissions from "../structures/Permissions"
 import serverFunctions, {csrfProtection, keyGenerator, handler} from "../server/ServerFunctions"
+import multer from "multer"
 import sharp from "sharp"
 import waifu2x from "waifu2x"
 import mediaInfoFactory from "mediainfo.js"
@@ -1425,6 +1426,98 @@ const PostRoutes = (app: Express) => {
                 await sql.post.updateImage(image.imageID, "thumbnail", thumbnailFilename)
             }
 
+            res.status(200).send("Success")
+        } catch (e) {
+            console.log(e)
+            res.status(400).send("Bad request")
+        }
+    })
+
+    app.get("/api/post/sourcefile", postLimiter, async (req: Request, res: Response) => {
+        try {
+            const postID = req.query.postID as string
+            const filekey = req.query.filekey as string
+            const post = await sql.post.post(postID)
+            if (!post) return void res.status(400).send("Invalid postID")
+
+            const r18 = functions.post.isR18(post.rating)
+            if (!req.session.username && post.rating !== functions.r13()) return void res.status(403).end()
+            if (r18 && !req.session.showR18) return void res.status(404).end()
+            if ((post.hidden || post.deleted) && !permissions.isMod(req.session)) return void res.status(404).end()
+            if (post.private) {
+                const categories = await serverFunctions.tags.tagCategories(post.tags)
+                if (!permissions.canPrivate(req.session, post, categories.artists)) return void res.status(403).end()
+            }
+
+            const attachment = post.attachments?.find((item) => item.filekey === filekey)
+            if (!attachment) return void res.status(404).end()
+
+            const key = functions.link.getSourceFilePath(attachment.filekey)
+            const buffer = await serverFunctions.files.getFile(key, false, r18)
+            if (!buffer.length) return void res.status(404).end()
+            res.set("Cache-Control", "private, no-store")
+            res.attachment(attachment.name).type("application/octet-stream").send(buffer)
+        } catch (e) {
+            console.log(e)
+            res.status(400).send("Bad request")
+        }
+    })
+
+    const sourceUpload = multer({
+        defParamCharset: "utf8",
+        limits: {
+            fileSize: 200 * 1024 * 1024 + 1,
+            fieldSize: 32
+        }
+    })
+
+    app.post("/api/post/sourcefile", csrfProtection, modLimiter, (req: Request, res: Response, next: NextFunction) => {
+        if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
+        if (req.session.banned) return void res.status(403).send("You are banned")
+        next()
+    }, sourceUpload.single("file"), async (req: Request, res: Response) => {
+        try {
+            if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
+            if (!permissions.isMod(req.session)) return void res.status(403).end()
+            const postID = req.body?.postID as string
+            let post = await sql.post.post(postID)
+            if (!post) return void res.status(400).send("Invalid postID")
+            const r18 = functions.post.isR18(post.rating)
+            if (!req.file?.size) return void res.status(400).end()
+
+            const {originalname: name, size, buffer} = req.file
+            const ext = path.extname(name).toLowerCase()
+            const filekey = `${postID}${ext}`
+            const attachment = {filekey, name, size}
+            const previous = post.attachments?.[0]
+            await serverFunctions.files.uploadFile(functions.link.getSourceFilePath(filekey), buffer, r18)
+            await sql.post.addSourceFile(postID, attachment)
+            if (previous && previous.filekey !== filekey) {
+                await serverFunctions.files.deleteFile(functions.link.getSourceFilePath(previous.filekey), r18)
+            }
+            return void res.status(200).json(attachment)
+        } catch (e) {
+            console.log(e)
+            res.status(400).send("Bad request")
+        }
+    })
+
+    app.delete("/api/post/sourcefile", csrfProtection, modLimiter, async (req: Request, res: Response) => {
+        try {
+            if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
+            if (!permissions.isMod(req.session)) return void res.status(403).end()
+            const postID = req.query.postID as string
+            const filekey = req.query.filekey as string
+            let post = await sql.post.post(postID)
+            if (!post) return void res.status(400).send("Invalid postID")
+            const r18 = functions.post.isR18(post.rating)
+
+            const attachment = post.attachments?.find((item) => item.filekey === filekey)
+            if (!attachment) return void res.status(400).send("Attachment not found")
+
+            const key = functions.link.getSourceFilePath(attachment.filekey)
+            await serverFunctions.files.deleteFile(key, r18)
+            await sql.post.deleteSourceFile(postID, attachment.filekey)
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)

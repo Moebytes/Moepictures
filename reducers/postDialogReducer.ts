@@ -80,6 +80,7 @@ const postDialogSlice = createSlice({
         appealPostID: null as string | null,
         postInfoID: null as PostInfoID | null,
         editThumbnailID: null as EditThumbnailID | null,
+        attachSourceID: null as EditThumbnailID | null,
         avatarID: null as EditThumbnailID | null,
         splitPostID: null as PostInfoID | null,
         joinPostID: null as PostEditID | null,
@@ -111,6 +112,7 @@ const postDialogSlice = createSlice({
         setAppealPostID: (state, action) => {state.appealPostID = action.payload},
         setPostInfoID: (state, action) => {state.postInfoID = action.payload},
         setEditThumbnailID: (state, action) => {state.editThumbnailID = action.payload},
+        setAttachSourceID: (state, action) => {state.attachSourceID = action.payload},
         setAvatarID: (state, action) => {state.avatarID = action.payload},
         setSplitPostID: (state, action) => {state.splitPostID = action.payload},
         setJoinPostID: (state, action) => {state.joinPostID = action.payload},
@@ -128,7 +130,7 @@ const {
     setShowBulkTagEditDialog, setShowBulkDeleteDialog, setCompressPostID, setUpscalePostID,
     setUndeletePostID, setPermaDeletePostID, setPermaDeletePostFlag, setPermaDeleteAllDialog, 
     setAppealPostID, setPostInfoID, setSplitPostID, setJoinPostID, setEditThumbnailID, setFlipPostID,
-    setAvatarID, setSplitGroupPostID, setJoinGroupPostID
+    setAvatarID, setSplitGroupPostID, setJoinGroupPostID, setAttachSourceID
 } = postDialogSlice.actions
 
 export const usePostDialogSelector = () => {
@@ -156,6 +158,7 @@ export const usePostDialogSelector = () => {
         appealPostID: selector((state) => state.postDialog.appealPostID),
         postInfoID: selector((state) => state.postDialog.postInfoID),
         editThumbnailID: selector((state) => state.postDialog.editThumbnailID),
+        attachSourceID: selector((state) => state.postDialog.attachSourceID),
         avatarID: selector((state) => state.postDialog.avatarID),
         splitPostID: selector((state) => state.postDialog.splitPostID),
         joinPostID: selector((state) => state.postDialog.joinPostID),
@@ -191,6 +194,7 @@ export const usePostDialogActions = () => {
         setAppealPostID: (state: string | null) => dispatch(setAppealPostID(state)),
         setPostInfoID: (state: PostInfoID | null) => dispatch(setPostInfoID(state)),
         setEditThumbnailID: (state: EditThumbnailID | null) => dispatch(setEditThumbnailID(state)),
+        setAttachSourceID: (state: EditThumbnailID | null) => dispatch(setAttachSourceID(state)),
         setAvatarID: (state: EditThumbnailID | null) => dispatch(setAvatarID(state)),
         setSplitPostID: (state: PostInfoID | null) => dispatch(setSplitPostID(state)),
         setJoinPostID: (state: PostEditID | null) => dispatch(setJoinPostID(state)),
