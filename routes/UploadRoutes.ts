@@ -600,6 +600,7 @@ const CreateRoutes = (app: Express) => {
           upscaledVanillaBuffers = deletionResult.upscaledVanillaBuffers
         }
 
+        if (post?.parentID) await sql.post.deleteChild(newPostID)
         if (unverified.parentID) {
           await sql.post.insertChild(newPostID, unverified.parentID)
         }

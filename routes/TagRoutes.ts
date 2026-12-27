@@ -449,9 +449,9 @@ const TagRoutes = (app: Express) => {
             if (!aliasObj) return void res.status(400).send("Bad aliasTo")
             const posts = await sql.tag.tagPosts(tag)
             const postIDs = posts.map((p) => p.postID)
-            const previousTargets = posts.filter((p) => p.tags.includes(aliasTo)).map(p => p.postID)
-            const noteIDs = await sql.note.renameCharacterNotes(tag, aliasTo)
-            const sourceData = JSON.stringify({...tagObj, previousTargets, noteIDs})
+            const preservePostIDs = posts.filter((p) => p.tags.includes(aliasTo)).map((p) => p.postID)
+            const characterNoteIDs = await sql.note.renameCharacterNotes(tag, aliasTo)
+            const sourceData = JSON.stringify({...tagObj, preservePostIDs, characterNoteIDs})
             let targetUser = username ? username : req.session.username
             if (!silent) await sql.tag.insertAliasHistory(targetUser, tag, aliasTo, "alias", postIDs, sourceData, reason)
             await sql.tag.renameTagMap(tag, aliasTo)
@@ -483,12 +483,12 @@ const TagRoutes = (app: Express) => {
             const implications = sourceData.implications?.filter(Boolean).map((i: any) => i.implication)
             await sql.tag.bulkInsertAliases(tag, aliases)
             await sql.tag.bulkInsertImplications(tag, implications)
-            const previousTargets = new Set(sourceData.previousTargets)
+            const preservePostIDs = new Set(sourceData.preservePostIDs)
             for (const postID of affectedPosts) {
-                if (!previousTargets.has(postID)) await sql.tag.deleteTagMap(postID, [aliasTo])
+                if (!preservePostIDs.has(postID)) await sql.tag.deleteTagMap(postID, [aliasTo])
                 await sql.tag.insertTagMap(postID, [tag])
             }
-            await sql.note.renameCharacterNotes(aliasTo, tag, sourceData.noteIDs)
+            await sql.note.renameCharacterNotes(aliasTo, tag, sourceData.characterNoteIDs)
             await sql.tag.insertAliasHistory(req.session.username, tag, aliasTo, "undo alias", affectedPosts, sourceData)
             res.status(200).send("Success")
         } catch (e) {

@@ -203,6 +203,17 @@ test("PUT /api/post/undelete/unverified: restores a rejected upload", async t =>
     assert.deepEqual(await rows('SELECT * FROM "unverified posts"'), [])
 })
 
+test("PUT /api/post/quickedit: isolates pending parent links", async t => {
+    const {postID} = await queue(t)
+    const admin = await client("diana")
+    const published = await post()
+    assert.equal(postID, published)
+    const parentID = await post()
+    await admin.put("post/quickedit", {postID, parentID, unverified: true, type: "image", rating: "cute", style: "2d"})
+    assert.equal((await admin.get("post/parent/unverified?postID=" + postID)).parentID, parentID)
+    assert.equal(await admin.get("post/parent?postID=" + published), "")
+})
+
 test("PUT /api/post/quickedit/unverified: defers history until approval", async t => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")

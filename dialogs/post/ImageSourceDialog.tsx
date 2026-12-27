@@ -48,7 +48,7 @@ const ImageSourceDialog: React.FunctionComponent = () => {
             setDirectLink("")
             setReason("")
         }
-    }, [imgSourceID, session])
+    }, [imgSourceID])
 
     const updateSource = async () => {
         if (!imgSourceID) return

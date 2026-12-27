@@ -603,15 +603,17 @@ const PostRoutes = (app: Express) => {
             if (parentEdit) {
                 const updatedDate = new Date().toISOString()
 
-                await sql.post.deleteChild(postID)
-                if (parentID && !Number.isNaN(Number(parentID))) await sql.post.insertChild(postID, parentID)
                 if (unverified) {
+                    await sql.post.deleteUnverifiedChild(postID)
+                    if (parentID) await sql.post.insertUnverifiedChild(postID, parentID)
                     await sql.post.bulkUpdateUnverifiedPost(postID, {
                         parentID: parentID || null,
                         updatedDate,
                         updater: req.session.username
                     })
                 } else {
+                    await sql.post.deleteChild(postID)
+                    if (parentID) await sql.post.insertChild(postID, parentID)
                     await sql.post.bulkUpdatePost(postID, {
                         parentID: parentID || null,
                         updatedDate,
@@ -967,7 +969,7 @@ const PostRoutes = (app: Express) => {
             characters: characterTags, imgChanged: true, type, rating, source})
 
             await serverFunctions.upload.updatePost(postID, {unverified: true, artists: artistTags, hasOriginal, hasUpscaled, rating, type, style,
-            source, originalID: originalPostID, reason, parentID: post.parentID, updater: req.session.username, uploader: post.uploader,
+            source, originalID: originalPostID, reason, parentID, updater: req.session.username, uploader: post.uploader,
             uploadDate: post.uploadDate})
 
             let {addedTags, removedTags} = await serverFunctions.upload.insertTags(postID, {unverified: true, tags, artists: artistTags, characters: characterTags, 

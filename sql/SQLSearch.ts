@@ -520,8 +520,9 @@ export default class SQLSearch {
             `)
         }
         if (postIDs) query.values = [postIDs]
-        const result = await SQLQuery.run(query, `search/posts/${postIDs.join("-")}`)
-        return result as Promise<PostFull[]>
+        const result = await SQLQuery.run(query, `search/posts/${postIDs.join("-")}`) as PostFull[]
+        const order = new Map(postIDs.map((id, i) => [id, i]))
+        return result.sort((a, b) => order.get(a.postID)! - order.get(b.postID)!)
     }
 
     /** Get deleted posts. */

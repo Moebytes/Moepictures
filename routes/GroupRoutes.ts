@@ -38,8 +38,6 @@ export const addToGroup = async (postIDs: string[], name: string, username: stri
     const slug = functions.post.generateSlug(name.trim())
 
     const posts = await sql.search.posts(postIDs.filter(Boolean))
-    const order = new Map(postIDs.map((id, i) => [id, i]))
-    posts.sort((a, b) => order.get(a.postID)! - order.get(b.postID)!)
     if (!posts.length) return
 
     let group = await sql.group.group(slug)

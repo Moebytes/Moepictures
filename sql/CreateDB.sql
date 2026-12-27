@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS "unverified posts" (
     "type" text,
     "rating" text,
     "style" text,
-    "parentID" bigint REFERENCES "unverified posts" ("postID") ON UPDATE CASCADE ON DELETE SET NULL,
+    "parentID" bigint REFERENCES "posts" ("postID") ON UPDATE CASCADE ON DELETE SET NULL,
     "posted" date,
     "uploadDate" timestamptz,
     "updatedDate" timestamptz,
