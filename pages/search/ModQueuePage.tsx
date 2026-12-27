@@ -109,7 +109,6 @@ const ModQueuePage: React.FunctionComponent = (props) => {
     useEffect(() => {
         const searchParams = new URLSearchParams(window.location.search)
         if (modState) searchParams.set("type", modState)
-        if (!scroll) searchParams.set("page", String(modPage))
         if (replace) {
             if (!scroll) navigate(`${location.pathname}?${searchParams.toString()}`, {replace: true})
             replace = false

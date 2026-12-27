@@ -140,7 +140,7 @@ export interface AliasHistory {
     target: string
     type: AliasHistoryType
     affectedPosts: string[]
-    sourceData: Tag
+    sourceData: Tag & {previousTargets?: string[], noteIDs?: string[]}
     reason: string | null
 }
 

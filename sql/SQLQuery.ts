@@ -34,7 +34,7 @@ import SQLMessage from "./SQLMessage"
 import SQLGroup from "./SQLGroup"
 
 const jsonStringIDs = (json: string) => {
-  const transformed = json.replace(/"(\w*ID)": (\d+)/g, (match, key, value) => `"${key}":"${value}"`)
+  const transformed = json.replace(/"(\w*ID)"\s*:\s*(\d+)(?=\s*[,}])/g, (match, key, value) => `"${key}":"${value}"`)
   return JSON.parse(transformed)
 }
 types.setTypeParser(types.builtins.JSON, jsonStringIDs)
@@ -80,8 +80,6 @@ const pgPool = functions.config.useLocalDB() ? new Pool({
   port: Number(localPort)
 })
 
-await pgPool.query(CacheInvalidation)
-
 const redis = Redis.createClient({
   url: functions.config.useLocalDB() ? process.env.LOCAL_REDIS_URL : process.env.REDIS_URL,
   disableOfflineQueue: true,
@@ -90,13 +88,8 @@ const redis = Redis.createClient({
 })
 
 redis.on("error", (error) => console.error("Redis error:", error.message))
-if (process.env.REDIS !== "off") redis.connect()
 
-let resourceTables = await pgPool.query(functions.multiTrim(/*sql*/`
-    SELECT tablename
-    FROM pg_tables WHERE schemaname = 'public'
-    AND tablename NOT IN ('server cache', 'sessions')
-`)).then((result) => result.rows.map((row) => row.tablename as string))
+let resourceTables: string[] = []
 
 export default class SQLQuery {
   public static post = SQLPost
@@ -141,6 +134,13 @@ export default class SQLQuery {
   public static createDB = async () => {
     await SQLQuery.run(CreateDB)
     await SQLQuery.run(DBTriggers)
+    await pgPool.query(CacheInvalidation)
+    if (process.env.REDIS !== "off" && !redis.isOpen) redis.connect()
+    resourceTables = await pgPool.query(functions.multiTrim(/*sql*/`
+        SELECT tablename
+        FROM pg_tables WHERE schemaname = 'public'
+        AND tablename NOT IN ('server cache', 'sessions')
+    `)).then((result) => result.rows.map((row) => row.tablename as string))
   }
 
   private static pendingCacheReads = new Map<string, Promise<string>>()

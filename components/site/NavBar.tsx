@@ -70,7 +70,7 @@ const NavBar: React.FunctionComponent = () => {
     }, [])
 
     useEffect(() => {
-        if (!session.username) return 
+        if (!session.username || !session.emailVerified) return
         const checkMail = async () => {
             functions.cache.clearResponseCacheKey("/api/user/checkmail")
             const result = await functions.http.get("/api/user/checkmail", null, session, setSessionFlag)

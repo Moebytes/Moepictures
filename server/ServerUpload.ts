@@ -9,9 +9,7 @@ import path from "path"
 import functions from "../functions/Functions"
 import serverFunctions from "./ServerFunctions"
 import sharp from "sharp"
-import phash from "sharp-phash"
-import dist from "sharp-phash/distance"
-import {PostHistory, UploadImage, BulkTag, PostFull, UnverifiedPost, TagHistory, 
+import {PostHistory, UploadImage, BulkTag, PostFull, UnverifiedPost, TagHistory,
 UploadTag, PostType, SourceData, PostRating, Image, PostStyle, MiniTag,
 MiniTagGroup} from "../types/Types"
 
@@ -59,17 +57,15 @@ export default class ServerUpload {
         if (tag.image) {
             const imgPath = functions.link.getTagPath(tag.type, tag.image)
             oldBuffer = await serverFunctions.files.getFile(imgPath, false, false)
-            let oldHash = await serverFunctions.util.pHash(oldBuffer!)
-            let newHash = await serverFunctions.util.pHash(newBuffer!)
-            if (dist(oldHash, newHash) < 6) return
+            if (oldBuffer?.equals(newBuffer)) return
         }
 
         const newHash = serverFunctions.util.md5(newBuffer)
 
         const tagHistory = await sql.history.tagHistory(targetTag)
-        const nextKey = await serverFunctions.files.getNextKey("tag", targetTag, false)
+        let nextKey = await serverFunctions.files.getNextKey("tag", encodeURIComponent(targetTag), false)
         if (!tagHistory.length) {
-            let vanilla = tag as unknown as TagHistory
+            let vanilla = structuredClone(tag) as unknown as TagHistory
             vanilla.date = tag.createDate 
             vanilla.aliases = vanilla.aliases.map((alias: any) => alias?.alias)
             vanilla.implications = vanilla.implications.map((implication: any) => implication?.implication)
@@ -90,27 +86,22 @@ export default class ServerUpload {
             const imagePath = functions.link.getTagHistoryPath(targetTag, 2, filename)
             await serverFunctions.files.uploadFile(imagePath, newBuffer, false)
 
-            await sql.history.insertTagHistory({username, image: filename, imageHash: newHash, tag: targetTag, key: targetTag, 
+            await sql.history.insertTagHistory({username, image: imagePath, imageHash: newHash, tag: targetTag, key: targetTag,
             type: tag.type, description: tag.description, aliases: functions.util.filterNulls(tag.aliases).map((a) => a.alias), 
             implications: functions.util.filterNulls(tag.implications).map((i) => i.implication), 
             pixivTags: functions.util.filterNulls(tag.pixivTags), website: tag.website, social: tag.social, twitter: tag.twitter, 
             fandom: tag.fandom, wikipedia: tag.wikipedia, danbooruTag: tag.danbooruTag, r18: tag.r18, 
             featuredPost: tag.featuredPost?.postID, imageChanged: true, changes: null, reason: null})
         } else {
+            if (tag.image && oldBuffer?.length && !tagHistory[0].image?.startsWith("history/tag/")) {
+                const previous = functions.link.getTagHistoryPath(targetTag, nextKey++, tag.image)
+                await serverFunctions.files.uploadFile(previous, oldBuffer, false)
+                await sql.history.archiveTagImage(targetTag, previous)
+            }
             const imagePath = functions.link.getTagHistoryPath(targetTag, nextKey, filename)
             await serverFunctions.files.uploadFile(imagePath, newBuffer, false)
 
-            const result = await sql.history.tagHistory(targetTag)
-            if (result.length > 1) {
-                const lastResult = result[result.length - 1]
-                const penultResult = result[result.length - 2]
-                const lastImage = lastResult.image
-                const penultImage = penultResult.image
-                if (penultImage?.startsWith("history/tag") && !lastImage?.startsWith("history/tag")) {
-                    await sql.history.updateTagHistory(lastResult.historyID, "image", penultImage)
-                }
-            }
-            await sql.history.insertTagHistory({username, image: filename, imageHash: newHash, tag: targetTag, key: targetTag, 
+            await sql.history.insertTagHistory({username, image: imagePath, imageHash: newHash, tag: targetTag, key: targetTag,
             type: tag.type, description: tag.description, aliases: functions.util.filterNulls(tag.aliases).map((a) => a.alias), 
             implications: functions.util.filterNulls(tag.implications).map((i) => i.implication), 
             pixivTags: functions.util.filterNulls(tag.pixivTags), website: tag.website, social: tag.social, twitter: tag.twitter, 
@@ -245,7 +236,7 @@ export default class ServerUpload {
                 if ("ext" in upscaledImage) {
                     ext = upscaledImage.ext
                 } else {
-                    ext = path.extname(upscaledImage.upscaledFilename).replace(".", "")
+                    ext = path.extname(upscaledImage.upscaledFilename || upscaledImage.filename).replace(".", "")
                 }
                 upscaledFilename = cleanTitle ? `${cleanTitle}.${ext}` : 
                 characters[0].tag !== "unknown-character" ? `${characters[0].tag}.${ext}` : `${postID}.${ext}`
@@ -538,13 +529,6 @@ export default class ServerUpload {
         let bulkTagUpdate = [] as BulkTag[]
         let tagObjectMapping = await serverFunctions.tags.tagMap()
 
-        if (unverified) {
-            for (let i = 0; i < addedTags.length; i++) {
-            bulkTagUpdate.push({tag: addedTags[i], type: tagObjectMapping[addedTags[i]]?.type || "tag", description: null,
-                image: null, imageHash: null})
-            }
-        }
-
         for (let i = 0; i < newTags.length; i++) {
             let newTag = newTags[i]
             if (!newTag.tag) continue
@@ -675,6 +659,10 @@ export default class ServerUpload {
 
         addedTags = functions.util.removeDuplicates(addedTags).filter(Boolean)
         if (unverified) {
+            for (const tag of addedTags) {
+                bulkTagUpdate.push({tag, type: tagObjectMapping[tag]?.type || "tag", description: null,
+                    image: null, imageHash: null})
+            }
             await sql.tag.bulkInsertUnverifiedTags(bulkTagUpdate)
             await sql.tag.deleteUnverifiedTagMap(postID, removedTags)
             await sql.tag.insertUnverifiedTagMap(postID, addedTags)
@@ -716,8 +704,10 @@ export default class ServerUpload {
         const changes = functions.compare.parsePostChanges(post, updated)
 
         const postHistory = await sql.history.postHistory(post.postID)
-        const nextKey = await serverFunctions.files.getNextKey("post", String(post.postID), r18)
-        if (!postHistory.length) {
+        let nextKey = await serverFunctions.files.getNextKey("post", String(post.postID), r18)
+        const latest = postHistory[0]
+        const latestFile = latest?.images.find(Boolean) || latest?.upscaledImages?.find(Boolean)
+        if (!latest || (imgChanged && !latestFile?.startsWith("history/post/"))) {
             const vanilla = structuredClone(post) as unknown as PostHistory & Omit<PostFull, "upscaledImages">
             vanilla.date = vanilla.uploadDate
             const categories = await serverFunctions.tags.tagCategories(vanilla.tags)
@@ -732,13 +722,13 @@ export default class ServerUpload {
                 if (imgChanged) {
                     let newImagePath = ""
                     let newUpscaledImagePath = ""
-                    if (upscaledVanillaBuffers[i]) {
-                        newUpscaledImagePath = functions.link.getUpscaledImageHistoryPath(post.postID, 1, image.order, 
+                    if (post.hasUpscaled && upscaledVanillaBuffers[i]?.length) {
+                        newUpscaledImagePath = functions.link.getUpscaledImageHistoryPath(post.postID, nextKey, image.order,
                             image.upscaledFilename || image.filename)
                         await serverFunctions.files.uploadFile(newUpscaledImagePath, upscaledVanillaBuffers[i], r18)
                     }
-                    if (vanillaBuffers[i]) {
-                        newImagePath = functions.link.getImageHistoryPath(post.postID, 1, image.order, image.filename)
+                    if (post.hasOriginal && vanillaBuffers[i]?.length) {
+                        newImagePath = functions.link.getImageHistoryPath(post.postID, nextKey, image.order, image.filename)
                         await serverFunctions.files.uploadFile(newImagePath, vanillaBuffers[i], r18)
                     }
                     vanillaImages.push(newImagePath)
@@ -749,11 +739,14 @@ export default class ServerUpload {
                     image.upscaledFilename || image.filename))
                 }
             }
-            await sql.history.insertPostHistory({
+            if (latest) {
+                await sql.history.archivePostImages(post.postID, vanillaImages, vanillaUpscaledImages)
+                nextKey++
+            } else await sql.history.insertPostHistory({
                 post: vanilla, username: vanilla.uploader, images: vanillaImages, upscaledImages: vanillaUpscaledImages, 
                 artists: vanilla.artists, characters: vanilla.characters, series: vanilla.series, tags: vanilla.tags,
                 addedTags: [], removedTags: [], tagGroups: JSON.stringify(vanilla.tagGroups), addedTagGroups: [],
-                removedTagGroups: [], imageSources: JSON.stringify(sourceMap), imageLinks: JSON.stringify(linkMap), 
+                removedTagGroups: [], imageSources: JSON.stringify(functions.post.imageSourceMap(post)), imageLinks: JSON.stringify(functions.post.imageLinkMap(post)),
                 imageChanged: false, changes: null, reason})
 
             let newImages = [] as string[]
@@ -764,7 +757,7 @@ export default class ServerUpload {
                 if (imgChanged) {
                     let newImagePath = ""
                     let newUpscaledImagePath = ""
-                    if (upscaledImage) {
+                    if (upscaledImage && updated.hasUpscaled) {
                         let buffer = Buffer.from("") as Buffer
                         if ("bytes" in upscaledImage) {
                             buffer = Buffer.from(Object.values(upscaledImage.bytes))
@@ -777,11 +770,11 @@ export default class ServerUpload {
                                 buffer = await serverFunctions.files.getFile(imagePath, false, r18, upscaledImage.pixelHash)
                             }
                         }
-                        newUpscaledImagePath = functions.link.getUpscaledImageHistoryPath(post.postID, 2, imageOrders[i], 
+                        newUpscaledImagePath = functions.link.getUpscaledImageHistoryPath(post.postID, latest ? nextKey : 2, imageOrders[i],
                             upscaledImageFilenames[i])
                         await serverFunctions.files.uploadFile(newUpscaledImagePath, buffer, r18)
                     }
-                    if (image) {
+                    if (image && updated.hasOriginal) {
                         let buffer = Buffer.from("") as Buffer
                         if ("bytes" in image) {
                             buffer = Buffer.from(Object.values(image.bytes))
@@ -793,7 +786,7 @@ export default class ServerUpload {
                                 buffer = await serverFunctions.files.getFile(imagePath, false, r18, image.pixelHash)
                             }
                         }
-                        newImagePath = functions.link.getImageHistoryPath(post.postID, 2, imageOrders[i], imageFilenames[i])
+                        newImagePath = functions.link.getImageHistoryPath(post.postID, latest ? nextKey : 2, imageOrders[i], imageFilenames[i])
                         await serverFunctions.files.uploadFile(newImagePath, buffer, r18)
                     }
                     newImages.push(newImagePath)
@@ -820,7 +813,7 @@ export default class ServerUpload {
                 if (imgChanged) {
                     let newImagePath = ""
                     let newUpscaledImagePath = ""
-                    if (upscaledImage) {
+                    if (upscaledImage && updated.hasUpscaled) {
                         let buffer = Buffer.from("") as Buffer
                         if ("bytes" in upscaledImage) {
                             buffer = Buffer.from(Object.values(upscaledImage.bytes))
@@ -837,7 +830,7 @@ export default class ServerUpload {
                         upscaledImageFilenames[i])
                         await serverFunctions.files.uploadFile(newUpscaledImagePath, buffer, r18)
                     }
-                    if (image) {
+                    if (image && updated.hasOriginal) {
                         let buffer = Buffer.from("") as Buffer
                         if ("bytes" in image) {
                             buffer = Buffer.from(Object.values(image.bytes))
@@ -855,16 +848,6 @@ export default class ServerUpload {
                     newImages.push(newImagePath)
                     newUpscaledImages.push(newUpscaledImagePath)
 
-                    let result = await sql.history.postHistory(post.postID)
-                    if (result.length > 1) {
-                        const lastResult = result[result.length - 1]
-                        const penultResult = result[result.length - 2]
-                        const lastImage = lastResult.images[0]
-                        const penultImage = penultResult.images[0]
-                        if (penultImage?.startsWith("history/post") && !lastImage?.startsWith("history/post")) {
-                            await sql.history.updatePostHistory(lastResult.historyID, "images", penultResult.images)
-                        }
-                    }
                 } else {
                     newImages.push(functions.link.getImagePath(updated.images[i].type, post.postID, updated.images[i].order, 
                         updated.images[i].filename))

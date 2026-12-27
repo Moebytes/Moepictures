@@ -425,8 +425,8 @@ const UploadPage: React.FunctionComponent<Props> = (props) => {
     }
 
     useEffect(() => {
-        getSimilar()
-    }, [originalFiles, upscaledFiles, showUpscaled, currentIndex])
+        if (session.csrfToken) getSimilar()
+    }, [session.csrfToken, originalFiles, upscaledFiles, showUpscaled, currentIndex])
 
     useEffect(() => {
         if (uploadDropFiles?.length) {

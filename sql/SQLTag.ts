@@ -70,12 +70,14 @@ export default class SQLTag {
             rawValues.push(creator)
             i += 9
         }
+        if (!valueArray.length) return
         let valueQuery = `VALUES ${valueArray.join(", ")}`
         const query: QueryConfig = {
             text: functions.multiTrim(
                 /*sql*/`INSERT INTO "tags" ("tag", "type", "description", "image", "imageHash", "createDate", "creator", 
                 "updatedDate", "updater") ${valueQuery} ON CONFLICT ("tag") 
-                ${noImageUpdate ? "DO NOTHING" : "DO UPDATE SET \"image\" = EXCLUDED.\"image\", \"imageHash\" = EXCLUDED.\"imageHash\""}`
+                ${noImageUpdate ? "DO NOTHING" : `DO UPDATE SET "image" = EXCLUDED."image", "imageHash" = EXCLUDED."imageHash"
+                WHERE EXCLUDED."image" <> ''`}`
             ),
             values: [...rawValues]
         }
@@ -115,6 +117,7 @@ export default class SQLTag {
             rawValues.push(bulkTags[j].imageHash ?? "")
             i += 5
         }
+        if (!valueArray.length) return
         let valueQuery = `VALUES ${valueArray.join(", ")}`
         const query: QueryConfig = {
             text: functions.multiTrim(
@@ -713,7 +716,7 @@ export default class SQLTag {
                 FROM tags
                 LEFT JOIN implications ON implications."tag" = tags."tag"
                 WHERE tags.tag ILIKE '%' || $1 || '%' AND tags.type = $2
-                GROUP BY tags.tag
+                GROUP BY tags."tagID"
             `),
             values: [wildcard, type]
         }
@@ -964,7 +967,7 @@ export default class SQLTag {
             `)
         }
         const result = await SQLQuery.run(query)
-        return result[0].tag_map as {[key: string]: string}
+        return (result[0].tag_map ?? {}) as {[key: string]: string}
     }
 
     public static blockedTags = async () => {

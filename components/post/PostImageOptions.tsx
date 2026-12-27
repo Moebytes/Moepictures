@@ -131,6 +131,7 @@ const PostImageOptions: React.FunctionComponent<Props> = (props) => {
     const updateFavorite = async (value: boolean) => {
         if (!props.post || !session.username) return
         await functions.http.post("/api/favorite/update", {postID: props.post.postID, favorited: value}, session, setSessionFlag)
+        functions.cache.clearResponseCacheKey("/api/favorite")
         invalidateFavorites()
         functions.post.updateLocalFavorite(props.post.postID, value, posts, setPosts)
         setFavorited(value)

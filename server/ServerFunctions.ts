@@ -56,7 +56,9 @@ export const apiKeyLogin = async (req: Request, res: Response, next: NextFunctio
     }
     if (req.session.username) {
         const user = await sql.user.user(req.session.username)
-        if (!user || user.deleted) return req.session.destroy(() => { 
+        const restoring = req.session.deleted && user?.deletionDate && new Date(user.deletionDate) > new Date() &&
+            (req.path === "/api/user/session" || req.path === "/api/user/undelete")
+        if (!user || (user.deleted && !restoring)) return req.session.destroy(() => {
             res.status(401).send("Session expired") 
         })
         req.session.role = user.role

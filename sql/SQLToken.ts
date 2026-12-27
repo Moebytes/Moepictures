@@ -155,12 +155,13 @@ export default class SQLToken {
     }
 
     /** Delete password token. */
-    public static deletePasswordToken = async (username: string) => {
+    public static deletePasswordToken = async (username: string, token?: string) => {
         const query: QueryConfig = {
-        text: /*sql*/`DELETE FROM "password tokens" WHERE "password tokens"."username" = $1`,
-        values: [username]
+        text: /*sql*/`DELETE FROM "password tokens" WHERE username = $1 AND ($2::text IS NULL OR token = $2) RETURNING username`,
+        values: [username, token]
         }
-        await SQLQuery.run(query)
+        const result = await SQLQuery.run(query)
+        return result.length > 0
     }
 
     /** Insert ip token. */

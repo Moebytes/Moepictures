@@ -310,7 +310,7 @@ const UnverifiedPostPage: React.FunctionComponent = () => {
                     </div> : null}
                     {getPostJSX()}
                     {generatePixivTagsJSX()}
-                    {mobile && post && tagCategories ? <MobileInfo post={post} order={order} 
+                    {mobile && post && tagCategories ? <MobileInfo unverified={true} post={post} order={order}
                     artists={tagCategories.artists} characters={tagCategories.characters} series={tagCategories.series} 
                     tags={tagCategories.tags} meta={tagCategories.meta} tagGroups={tagGroupCategories}/> : null}
                     {originalPostJSX()}

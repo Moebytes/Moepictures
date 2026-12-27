@@ -38,6 +38,8 @@ export const addToGroup = async (postIDs: string[], name: string, username: stri
     const slug = functions.post.generateSlug(name.trim())
 
     const posts = await sql.search.posts(postIDs.filter(Boolean))
+    const order = new Map(postIDs.map((id, i) => [id, i]))
+    posts.sort((a, b) => order.get(a.postID)! - order.get(b.postID)!)
     if (!posts.length) return
 
     let group = await sql.group.group(slug)
@@ -690,7 +692,7 @@ const GroupRoutes = (app: Express) => {
             const group = await sql.group.group(slug as string)
             if (!group) return void res.status(400).send("Bad group")
             const groupHistory = await sql.history.groupHistory(group.groupID)
-            if (groupHistory[0]?.historyID === historyID) {
+            if (!groupHistory.slice(1).some((entry) => entry.historyID === historyID)) {
                 return void res.status(400).send("Bad request")
             } else {
                 await sql.history.deleteGroupHistory(historyID)

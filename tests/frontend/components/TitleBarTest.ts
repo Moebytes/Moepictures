@@ -1,0 +1,17 @@
+import assert from "assert/strict"
+import {test} from "../../Test.ts"
+import {base, client} from "../../Helpers.ts"
+import {open} from "../Browser.ts"
+
+test("TitleBar: signs out the current session", async t => {
+    const alice = await client("alice")
+    const page = await open(t, alice, "/posts", "search/posts")
+    const [response] = await Promise.all([
+        page.waitForResponse(base + "/api/user/logout"),
+        page.locator(".titlebar-logout-img").click()
+    ])
+    assert.equal(response.status(), 200)
+    assert.equal(response.request().method(), "POST")
+    await alice.post("client-key", {publicKey: "test-client"})
+    assert.equal((await alice.session()).username, undefined)
+})

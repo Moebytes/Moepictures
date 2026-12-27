@@ -113,7 +113,7 @@ const ModPosts: React.FunctionComponent = (props) => {
     }
 
     useEffect(() => {
-        if (updateVisiblePostFlag) {
+        if (updateVisiblePostFlag || imagesRef.length !== visibleItems.length) {
             updateVisiblePosts()
             setUpdateVisiblePostFlag(false)
         }
@@ -138,7 +138,7 @@ const ModPosts: React.FunctionComponent = (props) => {
             const post = visibleItems[i]
             const ref = imagesRef[i]
             const img = functions.link.getUnverifiedThumbnailLink(post.images[0], "tiny", session, mobile)
-            if (!ref.current) continue
+            if (!ref?.current) continue
             let src = img
             if (functions.file.isModel(img)) {
                 src = await functions.model.modelImage(img, img)
@@ -164,7 +164,7 @@ const ModPosts: React.FunctionComponent = (props) => {
 
     useEffect(() => {
         loadImages()
-    }, [visibleItems])
+    }, [imagesRef, visibleItems])
 
     const openPost = (postID: string | null, event: React.MouseEvent) => {
         functions.post.openPost(postID, event, navigate, session, setSessionFlag)

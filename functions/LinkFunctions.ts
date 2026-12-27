@@ -52,17 +52,14 @@ export default class LinkFunctions {
 
     public static getPostImage = async (partialPost: Post | PostHistory, index: number, 
         session: Session, upscaled?: boolean) => {
-        const cacheKey = `${partialPost.postID}:${index}`
-
-        if (this.postImageCache.has(cacheKey)) {
-            return this.postImageCache.get(cacheKey)!
-        }
-
-        let image = partialPost.images[index]
+        const image = (upscaled && partialPost.upscaledImages?.[index]) || partialPost.images[index]
         if (typeof image === "string") {
             if (image.startsWith("history/post")) return `${functions.config.getDomain()}/${image}`
             if (image.startsWith("http") && new URL(image).searchParams.has("hash")) return image
         }
+
+        const cacheKey = `${partialPost.postID}:${index}:${Boolean(upscaled)}`
+        if (this.postImageCache.has(cacheKey)) return this.postImageCache.get(cacheKey)!
         let post = await functions.http.get("/api/post", {postID: partialPost.postID}, session, undefined, true)
         if (!post) return ""
         const img = this.getImageLink(post.images[index], upscaled)

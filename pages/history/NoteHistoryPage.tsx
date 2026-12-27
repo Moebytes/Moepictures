@@ -87,7 +87,7 @@ const NoteHistoryPage: React.FunctionComponent<Props> = (props) => {
     }, [query])
 
     const infiniteQuery = useNoteHistoryInfiniteQuery(
-        {query, ...(props.all ? {} : {postID, order: Number(order), username}), refreshKey},
+        {query, ...(props.all ? {} : {postID, order: order ? Number(order) : undefined, username}), refreshKey},
         {skip: !scroll, initialPageParam: {offset: (page - 1) * pageAmount, limit}}
     )
 
@@ -96,7 +96,7 @@ const NoteHistoryPage: React.FunctionComponent<Props> = (props) => {
     const pageOffset = (page - 1) * pageAmount - batchOffset
 
     const pageQuery = useNoteHistoryPageQuery(
-        {query, ...(props.all ? {} : {postID, order: Number(order), username}),
+        {query, ...(props.all ? {} : {postID, order: order ? Number(order) : undefined, username}),
         offset: batchOffset, limit: batchSize, refreshKey},
         {skip: scroll}
     )
@@ -145,7 +145,7 @@ const NoteHistoryPage: React.FunctionComponent<Props> = (props) => {
     }
 
     useEffect(() => {
-        if (!isSuccess || isUpdating || historyItems.length || props.all || page !== 1) return
+        if (!postID || !isSuccess || isUpdating || historyItems.length || props.all || page !== 1) return
         let active = true
         const fallback = async () => {
             let result = [] as NoteHistory[]

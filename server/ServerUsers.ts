@@ -18,6 +18,7 @@ export default class ServerUsers {
         req.session.accountToken = user.accountToken
         req.session.cookieConsent = user.cookieConsent
         req.session.username = user.username
+        req.session.deleted = user.deleted
         req.session.joinDate = user.joinDate
         req.session.image = user.image
         req.session.imageHash = user.imageHash
@@ -110,6 +111,8 @@ export default class ServerUsers {
             await sql.user.updateUser(user.username, "liveModelPreview", null)
             await sql.user.updateUser(user.username, "savedSearches", null)
             await sql.user.updateUser(user.username, "themeSettings", null)
+            await sql.user.updateUser(user.username, "gazeHistory", null)
+            await sql.user.updateUser(user.username, "gazeUpdatedAt", null)
             await sql.user.updateUser(user.username, "blacklist", null)
             await sql.user.updateUser(user.username, "showR18", null)
             await sql.user.updateUser(user.username, "premium", null)

@@ -139,7 +139,7 @@ const GroupHistoryPage: React.FunctionComponent<Props> = (props) => {
     }
 
     useEffect(() => {
-        if (!isSuccess || isUpdating || historyItems.length || props.all || page !== 1) return
+        if (!slug || !isSuccess || isUpdating || historyItems.length || props.all || page !== 1) return
         let active = true
         const fallback = async () => {
             let result = [] as GroupHistory[]

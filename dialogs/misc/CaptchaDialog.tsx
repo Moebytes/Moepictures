@@ -37,8 +37,8 @@ const CaptchaDialog: React.FunctionComponent = (props) => {
     }
 
     useEffect(() => {
-        updateCaptcha()
-    }, [session, theme])
+        if (needsVerification) updateCaptcha()
+    }, [needsVerification, theme])
 
     useEffect(() => {
         if (!session.cookie) return

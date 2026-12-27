@@ -9,12 +9,12 @@ ForumPostSearch, Themes} from "./Types"
 
 export type UserUpdateColumns = "username" | "password" | "role" | "ips" | 
 "premium" | "premiumExpiration" | "banExpiration" | "banned" | "bio" | "email" | 
-"upscaledImages" | "showTagBanner" | "downloadPixivID" | "showTagTooltips" | 
-"showTooltips" | "emailVerified" | "$2fa" | "accountToken" | "image" | "imagePost" | 
-"imageHash" | "showR18" | "savedSearches" | "autosearchInterval" | "publicFavorites" | 
-"showRelated" | "lastLogin" | "postCount" | "joinDate" | "forceNoteBubbles" | "globalMusicPlayer" | 
-"blacklist" | "cookieConsent" | "liveModelPreview" | "liveAnimationPreview" | "publicTagFavorites" | 
-"deletedPosts" | "lastNameChange" | "deleted" | "deletionDate" | "themeSettings" | "gazeHistory"
+"upscaledImages" | "showTagBanner" | "downloadPixivID" | "showTagTooltips" | "showTooltips" |
+"emailVerified" | "$2fa" | "accountToken" | "image" | "imagePost" | "imageHash" | 
+"showR18" | "savedSearches" | "autosearchInterval" | "publicFavorites" | "showRelated" | 
+"lastLogin" | "postCount" | "joinDate" | "forceNoteBubbles" | "globalMusicPlayer" | "blacklist" | 
+"cookieConsent" | "liveModelPreview" | "liveAnimationPreview" | "publicTagFavorites" | "deletedPosts" |
+"lastNameChange" | "deleted" | "deletionDate" | "themeSettings" | "gazeHistory" | "gazeUpdatedAt"
 
 export type Require<T> = {
     [K in keyof T]-?: T[K]

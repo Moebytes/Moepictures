@@ -41,7 +41,7 @@ export default class UtilFunctions {
         const obj = new URL(baseUrl)
     
         for (const [key, value] of Object.entries(params)) {
-            if (typeof value !== "undefined") obj.searchParams.set(key, value.toString())
+            if (value !== undefined && value !== null) obj.searchParams.set(key, value.toString())
         }
         return hash ? `${baseUrl}#${hash.split("?")[0]}?${obj.searchParams.toString()}` : obj.toString()
     }

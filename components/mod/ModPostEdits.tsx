@@ -126,7 +126,7 @@ const ModPostEdits: React.FunctionComponent = (props) => {
     }
 
     useEffect(() => {
-        if (updateVisiblePostFlag) {
+        if (updateVisiblePostFlag || imagesRef.length !== visibleItems.length) {
             updateVisiblePosts()
             setUpdateVisiblePostFlag(false)
         }
@@ -152,7 +152,7 @@ const ModPostEdits: React.FunctionComponent = (props) => {
             const ref = imagesRef[i]
             if (post.fake) continue
             const img = functions.link.getUnverifiedThumbnailLink(post.images[0], "tiny", session, mobile)
-            if (!ref.current) continue
+            if (!ref?.current) continue
             let src = img
             if (functions.file.isModel(img)) {
                 src = await functions.model.modelImage(img, img)
@@ -174,7 +174,7 @@ const ModPostEdits: React.FunctionComponent = (props) => {
 
     useEffect(() => {
         loadImages()
-    }, [visibleItems])
+    }, [imagesRef, visibleItems])
 
     const calculateDiff = (addedTags: string[], removedTags: string[]) => {
         const addedTagsJSX = addedTags.map((tag: string) => <span className="tag-add">+{tag}</span>)

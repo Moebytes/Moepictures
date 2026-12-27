@@ -18,8 +18,7 @@ import fs from "fs"
 import path from "path"
 import {PostSearch, PostFull, PostDeleteRequestFulfillParams, PostHistoryParams, PostCompressParams, PostUpscaleParams,
 PostQuickEditParams, PostQuickEditUnverifiedParams, PostHistory, UnverifiedPost, ThumbnailUpdate, PostUpdateColumns,
-ImageUpdateColumns, BulkTag,
-MiniTagGroup} from "../types/Types"
+ImageUpdateColumns, BulkTag, MiniTagGroup} from "../types/Types"
 
 const postLimiter = rateLimit({
 	windowMs: 60 * 1000,
@@ -838,7 +837,7 @@ const PostRoutes = (app: Express) => {
                     post: vanilla, username: vanilla.uploader, images: vanillaImages, upscaledImages: vanillaUpscaledImages, 
                     artists: vanilla.artists, characters: vanilla.characters, series: vanilla.series, tags: vanilla.tags,
                     addedTags: [], removedTags: [], tagGroups: JSON.stringify(vanilla.tagGroups),
-                    addedTagGroups: [], removedTagGroups: [], imageSources: JSON.stringify(sourceMap), imageLinks: JSON.stringify(linkMap), 
+                    addedTagGroups: [], removedTagGroups: [], imageSources: JSON.stringify(functions.post.imageSourceMap(post)), imageLinks: JSON.stringify(functions.post.imageLinkMap(post)),
                     imageChanged: false, changes: null, reason})
                 let images = [] as string[]
                 let upscaledImages = [] as string[]
@@ -1052,7 +1051,7 @@ const PostRoutes = (app: Express) => {
                 let r18 = functions.post.isR18(currentHistory.rating)
                 for (let i = 0; i < currentHistory.images?.length; i++) {
                     const image = currentHistory.images[i]
-                    if (image?.includes("history/")) {
+                    if (image?.includes("history/") && !await sql.history.postImageReferenced(postID, image, historyID)) {
                         await serverFunctions.files.deleteFile(image, r18)
                     }
                 }
@@ -1061,7 +1060,7 @@ const PostRoutes = (app: Express) => {
                 }
                 for (let i = 0; i < currentHistory.upscaledImages?.length; i++) {
                     const upscaledImage = currentHistory.upscaledImages[i]
-                    if (upscaledImage?.includes("history/")) {
+                    if (upscaledImage?.includes("history/") && !await sql.history.postImageReferenced(postID, upscaledImage, historyID)) {
                         await serverFunctions.files.deleteFile(upscaledImage, r18)
                     }
                 }
@@ -1142,9 +1141,19 @@ const PostRoutes = (app: Express) => {
                             sharpProcess = sharpProcess.avif({quality: Number(quality)})
                         }
                         const newBuffer = await sharpProcess.toBuffer()
-                        await serverFunctions.files.deleteUnverifiedFile(file)
+                        const {width, height} = await serverFunctions.util.metadata(newBuffer)
+                        const updateHashes = post.images[i].type !== "animation"
+                        const hash = updateHashes ? await serverFunctions.util.pHash(newBuffer) : null
+                        const pixelHash = updateHashes ? await serverFunctions.util.pixelHash(newBuffer) : null
                         await serverFunctions.files.uploadUnverifiedFile(newFile, newBuffer)
-                        await sql.post.updateUnverifiedImage(post.images[i].imageID, "filename", newFilename)
+                        const {imageID} = post.images[i]
+                        await sql.post.updateUnverifiedImage(imageID, "filename", newFilename)
+                        await sql.post.updateUnverifiedImage(imageID, "width", width)
+                        await sql.post.updateUnverifiedImage(imageID, "height", height)
+                        await sql.post.updateUnverifiedImage(imageID, "size", newBuffer.length)
+                        if (hash != null) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                        if (pixelHash != null) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        if (newFile !== file) await serverFunctions.files.deleteUnverifiedFile(file)
                     }
                 }
 
@@ -1161,7 +1170,7 @@ const PostRoutes = (app: Express) => {
                             sharpProcess = sharpProcess.resize(Number(maxUpscaledDimension), Number(maxUpscaledDimension), {fit: "inside"})
                         }
                         let newFile = file
-                        let newFilename = post.images[i].filename
+                        let newFilename = post.images[i].upscaledFilename || post.images[i].filename
                         if (format === "jpg") {
                             newFile = path.join(dirname, `${basename}.jpg`)
                             newFilename = path.basename(newFilename, path.extname(newFilename)) + ".jpg"
@@ -1184,9 +1193,19 @@ const PostRoutes = (app: Express) => {
                             sharpProcess = sharpProcess.avif({quality: Number(quality)})
                         }
                         const newBuffer = await sharpProcess.toBuffer()
-                        await serverFunctions.files.deleteUnverifiedFile(file)
+                        const {width, height} = await serverFunctions.util.metadata(newBuffer)
+                        const updateHashes = post.images[i].type !== "animation" && !post.images[i].filename
+                        const hash = updateHashes ? await serverFunctions.util.pHash(newBuffer) : null
+                        const pixelHash = updateHashes ? await serverFunctions.util.pixelHash(newBuffer) : null
                         await serverFunctions.files.uploadUnverifiedFile(newFile, newBuffer)
-                        await sql.post.updateUnverifiedImage(post.images[i].imageID, "filename", newFilename)
+                        const {imageID} = post.images[i]
+                        await sql.post.updateUnverifiedImage(imageID, "upscaledFilename", newFilename)
+                        await sql.post.updateUnverifiedImage(imageID, "upscaledWidth", width)
+                        await sql.post.updateUnverifiedImage(imageID, "upscaledHeight", height)
+                        await sql.post.updateUnverifiedImage(imageID, "upscaledSize", newBuffer.length)
+                        if (hash != null) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                        if (pixelHash != null) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        if (newFile !== file) await serverFunctions.files.deleteUnverifiedFile(file)
                     }
                 }
             }
@@ -1239,7 +1258,23 @@ const PostRoutes = (app: Express) => {
                             newBuffer = await sharp(newBuffer, {limitInputPixels: false}).jpeg({optimiseScans: true, trellisQuantisation: true, quality: 95}).toBuffer()
                         }
                     }
-                    await serverFunctions.files.uploadUnverifiedFile(newFile, newBuffer)
+                    const ext = compressJPG ? (functions.file.isGIF(basename) || isAnimatedWebp || isAnimatedPng ? ".webp" : ".jpg") : path.extname(file)
+                    const filename = post.images[i].upscaledFilename || post.images[i].filename
+                    const outputFile = path.join(path.dirname(newFile), path.parse(newFile).name + ext)
+                    const newFilename = path.parse(filename).name + ext
+                    const {width, height} = await serverFunctions.util.metadata(newBuffer)
+                    const updateHashes = post.images[i].type !== "animation" && !post.images[i].filename
+                    const hash = updateHashes ? await serverFunctions.util.pHash(newBuffer) : null
+                    const pixelHash = updateHashes ? await serverFunctions.util.pixelHash(newBuffer) : null
+                    await serverFunctions.files.uploadUnverifiedFile(outputFile, newBuffer)
+                    const {imageID} = post.images[i]
+                    await sql.post.updateUnverifiedImage(imageID, "upscaledFilename", newFilename)
+                    await sql.post.updateUnverifiedImage(imageID, "upscaledWidth", width)
+                    await sql.post.updateUnverifiedImage(imageID, "upscaledHeight", height)
+                    await sql.post.updateUnverifiedImage(imageID, "upscaledSize", newBuffer.length)
+                    if (hash != null) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                    if (pixelHash != null) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                    if (outputFile !== newFile) await serverFunctions.files.deleteUnverifiedFile(newFile)
                     await sql.post.updateUnverifiedPost(post.postID, "hasUpscaled", true)
                     fs.unlinkSync(tempDest)
                 }
@@ -1546,8 +1581,6 @@ const PostRoutes = (app: Express) => {
 
                 const updated = await sql.post.post(image.postID)
                 const changes = functions.compare.parsePostChanges(post, updated!)
-                let sourceMap = changes.imageSources
-                let linkMap = changes.imageLinks
 
                 const vanilla = structuredClone(post) as unknown as PostHistory & Omit<PostFull, "upscaledImages">
                 vanilla.date = vanilla.uploadDate
@@ -1562,13 +1595,16 @@ const PostRoutes = (app: Express) => {
                     vanillaImages.push(functions.link.getImagePath(vanilla.images[i].type, post.postID, vanilla.images[i].order, vanilla.images[i].filename))
                     vanillaUpscaledImages.push(functions.link.getUpscaledImagePath(vanilla.images[i].type, post.postID, vanilla.images[i].order, vanilla.images[i].upscaledFilename || vanilla.images[i].filename))
                 }
-                await sql.history.insertPostHistory({
-                    post: vanilla, username: vanilla.uploader, images: vanillaImages, upscaledImages: vanillaUpscaledImages, 
+                const snapshot = {images: vanillaImages, upscaledImages: vanillaUpscaledImages,
                     artists: vanilla.artists, characters: vanilla.characters, series: vanilla.series, tags: vanilla.tags,
                     addedTags: [], removedTags: [], tagGroups: JSON.stringify(vanilla.tagGroups),
-                    addedTagGroups: [], removedTagGroups: [], imageSources: sourceMap ? JSON.stringify(sourceMap) : null, 
-                    imageLinks: linkMap ? JSON.stringify(linkMap) : null, 
-                    imageChanged: false, changes: changes ? JSON.stringify(changes) : null, reason})
+                    addedTagGroups: [], removedTagGroups: [], imageChanged: false, reason}
+                if (!(await sql.history.postHistory(post.postID, 0, 1)).length) {
+                    await sql.history.insertPostHistory({...snapshot, post: vanilla, username: vanilla.uploader, changes: null,
+                        imageSources: JSON.stringify(functions.post.imageSourceMap(post)), imageLinks: JSON.stringify(functions.post.imageLinkMap(post))})
+                }
+                await sql.history.insertPostHistory({...snapshot, post: updated!, username: req.session.username, changes: JSON.stringify(changes),
+                    imageSources: JSON.stringify(functions.post.imageSourceMap(updated!)), imageLinks: JSON.stringify(functions.post.imageLinkMap(updated!))})
             }
             
             res.status(200).send("Success")

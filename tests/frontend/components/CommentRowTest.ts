@@ -1,0 +1,19 @@
+import assert from "assert/strict"
+import {test} from "../../Test.ts"
+import {publish} from "../../backend/Media.ts"
+import {open} from "../Browser.ts"
+
+test("CommentRow: removes a comment from search results", async t => {
+    const {admin, postID} = await publish(t)
+    await admin.post("comment/create", {postID, comment: "Lovely garden"})
+    const [{commentID}] = await admin.get("post/comments?postID=" + postID)
+    const page = await open(t, admin, "/comments?query=garden")
+    await page.locator(".commentrow-options-text").filter({hasText: "Delete"}).click()
+    const [response] = await Promise.all([
+        page.waitForResponse(r => new URL(r.url()).pathname === "/api/comment/delete"),
+        page.getByRole("button", {name: "Yes", exact: true}).click()
+    ])
+    assert.equal(response.status(), 200)
+    assert.equal(new URL(response.url()).searchParams.get("commentID"), commentID)
+    assert.deepEqual(await admin.get("post/comments?postID=" + postID), [])
+})
