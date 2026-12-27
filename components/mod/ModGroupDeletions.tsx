@@ -113,7 +113,7 @@ const ModGroupDeletions: React.FunctionComponent = (props) => {
     }
 
     useEffect(() => {
-        if (updateVisibleRequestFlag) {
+        if (updateVisibleRequestFlag || imagesRef.length !== visibleItems.length) {
             updateVisibleRequests()
             setUpdateVisibleRequestFlag(false)
         }
@@ -153,7 +153,7 @@ const ModGroupDeletions: React.FunctionComponent = (props) => {
             if (!request.post) continue
             const ref = imagesRef[i]
             const img = functions.link.getThumbnailLink(request.post.images[0], "tiny", session, mobile)
-            if (!ref.current) continue
+            if (!ref?.current) continue
             let src = await functions.crypto.decryptThumb(img, session)
             const imgElement = document.createElement("img")
             imgElement.crossOrigin = "anonymous"
@@ -170,7 +170,7 @@ const ModGroupDeletions: React.FunctionComponent = (props) => {
 
     useEffect(() => {
         loadImages()
-    }, [visibleItems, session])
+    }, [imagesRef, visibleItems, session])
 
     const generateGroupsJSX = () => {
         let jsx = [] as React.ReactElement[]

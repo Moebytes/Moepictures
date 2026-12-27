@@ -53,8 +53,8 @@ const SignUpPage: React.FunctionComponent = (props) => {
     }
 
     useEffect(() => {
-        updateCaptcha()
-    }, [session, theme])
+        if (session.cookie) updateCaptcha()
+    }, [session.cookie, theme])
 
     useEffect(() => {
         setHideNavbar(false)

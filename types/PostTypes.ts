@@ -137,7 +137,7 @@ export interface UnverifiedPost extends Post {
     duplicates: boolean | null
     tags: string[]
     tagGroups: MiniTagGroup[]
-    newTags: string[] | null
+    newTags: number | null
     addedTags: string[] | null
     removedTags: string[] | null
     addedTagGroups: string[] | null

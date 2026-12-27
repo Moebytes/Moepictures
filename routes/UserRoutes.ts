@@ -1018,7 +1018,6 @@ const UserRoutes = (app: Express) => {
     app.post("/api/user/resetpassword", csrfProtection, userLimiter, async (req: Request, res: Response) => {
         try {
             const {username, password, token} = req.body as ResetPasswordParams
-            if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!username || !token || !password) return void res.status(400).send("Bad username, token, or password")
             const badPassword = functions.validation.validatePassword(username, password, enLocale)
             if (badPassword) return void res.status(400).send("Bad password")
@@ -1028,7 +1027,7 @@ const UserRoutes = (app: Express) => {
             if (!matches) return void res.status(400).send("Bad password")
             const expireDate = new Date(tokenData.expires)
             if (new Date() <= expireDate) {
-                await sql.token.deletePasswordToken(username)
+                if (!await sql.token.deletePasswordToken(username, tokenData.token)) return void res.status(400).send("Bad token")
                 const passwordHash = await bcrypt.hash(password, 13)
                 await sql.user.updateUser(username, "password", passwordHash)
                 await sql.user.destroyOtherSessions(username, req.session.username === username ? req.sessionID : "")
@@ -1038,7 +1037,7 @@ const UserRoutes = (app: Express) => {
                 await sql.user.insertLoginHistory(username, "password reset", ip, device, region)
                 res.status(200).send("Success")
             } else {
-                await sql.token.deletePasswordToken(username)
+                await sql.token.deletePasswordToken(username, tokenData.token)
                 res.status(400).send("Token expired")
             }
         } catch (e) {
@@ -1083,6 +1082,7 @@ const UserRoutes = (app: Express) => {
 
             await sql.user.updateUser(req.session.username, "deleted", false)
             await sql.user.updateUser(req.session.username, "deletionDate", null)
+            req.session.deleted = false
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -1330,13 +1330,13 @@ const UserRoutes = (app: Express) => {
             let revertPostIDs = new Set()
             let revertTagIDs = new Set()
             let revertGroupIDs = new Set()
-            let revertNoteIDs = new Set()
+            const revertNoteIDs = new Map<string, {postID: string, order: number}>()
             if (deleteHistoryChanges) {
                 // Revert post history
                 const postHistory = await sql.history.userPostHistory(username)
                 for (const history of postHistory) {
-                    for (const image of history.images) {
-                        if (image?.startsWith("history/")) {
+                    for (const image of [...history.images, ...(history.upscaledImages || [])]) {
+                        if (image?.startsWith("history/") && !await sql.history.postImageReferenced(history.postID, image, history.historyID)) {
                             let r18 = functions.post.isR18(history.rating)
                             await serverFunctions.files.deleteFile(image, r18)
                         }
@@ -1347,7 +1347,7 @@ const UserRoutes = (app: Express) => {
                 // Revert tag history
                 const tagHistory = await sql.history.userTagHistory(username)
                 for (const history of tagHistory) {
-                    if (history.image?.startsWith("history/")) {
+                    if (history.image?.startsWith("history/") && !await sql.history.tagImageReferenced(history.tag, history.image, history.historyID)) {
                         await serverFunctions.files.deleteFile(history.image, false)
                     }
                     await sql.history.deleteTagHistory(history.historyID)
@@ -1363,7 +1363,7 @@ const UserRoutes = (app: Express) => {
                 const noteHistory = await sql.history.userNoteHistory(username)
                 for (const history of noteHistory) {
                     await sql.history.deleteNoteHistory(history.historyID)
-                    revertNoteIDs.add({postID: history.postID, order: history.order})
+                    revertNoteIDs.set(`${history.postID}:${history.order}`, {postID: history.postID, order: history.order})
                 }
             }
             await sql.report.insertBan(username, user.ips?.[0] || "", req.session.username, reason)
@@ -1378,7 +1378,7 @@ const UserRoutes = (app: Express) => {
             const message = `You have been banned for breaking the site rules. You can still view the site but you won't be able to interact with other users or edit content.${reason ? `\n\nHere is a provided reason: ${reason}` : ""}${banDuration ? `\n\nBan duration: ${banDuration}` : ""}`
             await serverFunctions.systemMessage(username, "Notice: You were banned", message)
             res.status(200).json({revertPostIDs: Array.from(revertPostIDs), revertTagIDs: Array.from(revertTagIDs), 
-            revertGroupIDs: Array.from(revertGroupIDs), revertNoteIDs: Array.from(revertNoteIDs)})
+            revertGroupIDs: Array.from(revertGroupIDs), revertNoteIDs: Array.from(revertNoteIDs.values())})
         } catch (e) {
             console.log(e)
             res.status(400).send("Bad request")

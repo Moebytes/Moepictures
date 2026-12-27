@@ -123,6 +123,7 @@ const ModGroupEdits: React.FunctionComponent = (props) => {
     const editGroup = async (username: string, slug: string, name: string, description: string, reason: string | null) => {
         await functions.http.put("/api/group/edit", {username, slug, name, description, reason}, session, setSessionFlag)
         invalidateGroup(slug)
+        slug = functions.post.generateSlug(name)
         await functions.http.post("/api/group/edit/request/fulfill", {username, slug, accepted: true}, session, setSessionFlag)
         invalidateGroup(slug)
         await refreshItems()

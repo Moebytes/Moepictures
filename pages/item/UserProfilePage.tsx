@@ -218,7 +218,7 @@ const UserProfilePage: React.FunctionComponent = () => {
             navigate("/login")
             setSidebarText(i18n.sidebar.loginRequired)
         } else {
-            setBio(moeText.undoLinkReplacements(session.bio))
+            setBio(moeText.undoLinkReplacements(session.bio || ""))
             if (init) {
                 setBlacklist(session.blacklist)
                 setInterval(Math.floor(Number(session.autosearchInterval || 3000) / 1000).toString())
@@ -322,6 +322,7 @@ const UserProfilePage: React.FunctionComponent = () => {
     useEffect(() => {
         const autosearchInterval = async () => {
             clearTimeout(intervalTimer) 
+            if (init || Number(interval) * 1000 === (session.autosearchInterval || 3000)) return
             intervalTimer = setTimeout(() => {
                 functions.cache.clearResponseCacheKey("/api/user/session")
                 functions.http.post("/api/user/autosearchinterval", {interval: functions.util.safeNumber(interval)}, session, setSessionFlag).then((result) => {
@@ -337,6 +338,7 @@ const UserProfilePage: React.FunctionComponent = () => {
     useEffect(() => {
         const updateBlacklist = async () => {
             clearTimeout(blacklistTimer) 
+            if (init || blacklist === session.blacklist) return
             blacklistTimer = setTimeout(() => {
                 functions.cache.clearResponseCacheKey("/api/user/session")
                 functions.http.post("/api/user/blacklist", {blacklist}, session, setSessionFlag).then((result) => {

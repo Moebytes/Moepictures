@@ -49,7 +49,7 @@ const __dirname = path.resolve()
 
 let getDevDocument: (() => Promise<string>) | undefined
 
-const app = express() as any
+export const app = express() as any
 app.use(cors({credentials: true, origin: true}))
 app.disable("x-powered-by")
 app.set("trust proxy", "loopback")
@@ -57,6 +57,8 @@ app.set("trust proxy", "loopback")
 declare module "express-session" {
   interface SessionData extends ServerSession {}
 }
+
+await sql.createDB()
 
 const pgPool = functions.config.isLocalHost() ? new Pool({
   user: process.env.PG_LOCAL_USER,
@@ -581,7 +583,7 @@ app.get("/social-preview/:id", imageLimiter, async (req: Request, res: Response,
   }
 })
 
-app.get("/{*page}", async (req: Request, res: Response) => {
+const renderPage = async (req: Request, res: Response) => {
   try {
     if (/\.\w+$/.test(req.path) && process.env.TESTING !== "yes") {
       return res.status(404).json({message: "Path not found."})
@@ -635,7 +637,7 @@ app.get("/{*page}", async (req: Request, res: Response) => {
     console.log(e)
     return res.status(500).json({message: "Internal server error."})
   }
-})
+}
 
 const defaultTagInserts = async () => {
   /** Unverified tags */
@@ -788,7 +790,6 @@ const backupDatabase = async () => {
 }
 
 const runOnce = async () => {
-  await sql.createDB()
   await sql.flushCache()
   await serverFunctions.util.downloadTextDetector()
   await serverFunctions.util.downloadAnimeDetector()
@@ -811,6 +812,7 @@ const runDaily = async () => {
 }
 
 const run = async () => {
+  app.get("/{*page}", renderPage)
   runOnce()
   runDaily()
   setInterval(runDaily, 24 * 60 * 60 * 1000)
@@ -835,4 +837,4 @@ const run = async () => {
   }
 }
 
-run()
+if (process.env.NODE_ENV !== "test") run()

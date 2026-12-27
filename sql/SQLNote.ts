@@ -256,8 +256,8 @@ export default class SQLNote {
                 ),
                 post_json AS (
                     SELECT posts.*, json_agg(DISTINCT images) AS images
-                    FROM posts
-                    LEFT JOIN images ON images."postID" = posts."postID"
+                    FROM "unverified posts" AS posts
+                    LEFT JOIN "unverified images" AS images ON images."postID" = posts."postID"
                     GROUP BY posts."postID"
                 ), 
                 note_json AS (
@@ -268,7 +268,7 @@ export default class SQLNote {
                     GROUP BY "unverified notes"."postID", "unverified notes"."order"
                 )
                 SELECT base_notes."noteID", base_notes."postID", base_notes."updater", base_notes."updatedDate",
-                base_notes."order", note_json.data AS notes,
+                base_notes."order", post_json."originalID", post_json.reason, note_json.data AS notes,
                 users."image", users."imageHash", users."imagePost", 
                 users."role", users."premium", users."banned", users."deleted",
                 to_jsonb(post_json) AS post,
@@ -462,11 +462,13 @@ export default class SQLNote {
     }
 
     /** Rename character notes. */
-    public static renameCharacterNotes = async (tag: string, newTag: string) => {
+    public static renameCharacterNotes = async (tag: string, newTag: string, noteIDs?: string[]) => {
         const query: QueryConfig = {
-            text: /*sql*/`UPDATE "notes" SET "characterTag" = $1 WHERE "characterTag" = $2`,
-            values: [newTag, tag]
+            text: /*sql*/`UPDATE "notes" SET "characterTag" = $1 WHERE "characterTag" = $2
+                AND ($3::bigint[] IS NULL OR "noteID" = ANY($3)) RETURNING "noteID"`,
+            values: [newTag, tag, noteIDs]
         }
-        await SQLQuery.run(query)
+        const result = await SQLQuery.run(query)
+        return result.map((row: {noteID: string}) => row.noteID)
     }
 }

@@ -326,7 +326,7 @@ export default class SQLThread {
                 )
                 SELECT (COALESCE("threadCount", 0) + COALESCE("replyCount", 0)) AS "postCount"
                 FROM "threadCounts"
-                LEFT JOIN "replyCounts"
+                FULL JOIN "replyCounts"
                 ON "threadCounts".creator = "replyCounts".creator
             `),
             rowMode: "array",

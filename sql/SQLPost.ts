@@ -488,8 +488,10 @@ export default class SQLPost {
     }
 
     /** Updates an image (unverified) */
-    public static updateUnverifiedImage = async (imageID: string, column: "filename" | "thumbnail" | "directLink" | "altSource", value: string | number | boolean | null) => {
-        let whitelist = ["filename", "thumbnail", "directLink", "altSource"]
+    public static updateUnverifiedImage = async (imageID: string, column: Exclude<ImageUpdateColumns, "type" | "order" | "duration">,
+        value: string | number | boolean | null) => {
+        let whitelist = ["filename", "upscaledFilename", "width", "height", "upscaledWidth", "upscaledHeight",
+            "size", "upscaledSize", "thumbnail", "hash", "pixelHash", "directLink", "altSource"]
         if (!whitelist.includes(column)) {
             return Promise.reject(`Invalid column: ${column}`)
         }

@@ -94,6 +94,7 @@ const MessagePage: React.FunctionComponent = () => {
     }, [replyID, replyJumpFlag])
 
     useEffect(() => {
+        if (!session.username) return
         const updateRead = async () => {
             await functions.http.post("/api/message/read", {messageID, forceRead: true}, session, setSessionFlag)
             invalidateMessages()

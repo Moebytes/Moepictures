@@ -96,7 +96,7 @@ export default class SQLHistory {
                     SELECT "tag history".*
                     FROM "tag history"
                     ${whereQueries ? `WHERE ${whereQueries}` : ""}
-                    ORDER BY "tag history"."date" DESC
+                    ORDER BY "tag history"."date" DESC, "tag history"."historyID" DESC
                     ${limit ? `LIMIT $${limitValue}` : "LIMIT 100"} ${offset ? `OFFSET $${i}` : ""}
                 ),
                 post_json AS (
@@ -120,7 +120,7 @@ export default class SQLHistory {
                 CROSS JOIN history_count
                 LEFT JOIN users ON users."username" = "tag history"."user"
                 LEFT JOIN post_json ON post_json."postID" = "tag history"."featuredPost"
-                ORDER BY "tag history"."date" DESC
+                ORDER BY "tag history"."date" DESC, "tag history"."historyID" DESC
             `),
             values: []
         }
@@ -203,7 +203,7 @@ export default class SQLHistory {
                 CROSS JOIN user_data
                 LEFT JOIN post_json ON post_json."postID" = "tag history"."featuredPost"
                 WHERE "tag history"."user" = $1
-                ORDER BY "tag history"."date" DESC
+                ORDER BY "tag history"."date" DESC, "tag history"."historyID" DESC
             `),
             values: [username]
         }
@@ -276,6 +276,43 @@ export default class SQLHistory {
         await SQLQuery.run(query)
     }
 
+    /** Update post image history record */
+    public static archivePostImages = async (postID: string, images: string[], upscaledImages: string[]) => {
+        await SQLQuery.run({
+            text: /*sql*/`UPDATE "post history" SET images = $2, "upscaledImages" = $3
+                WHERE "postID" = $1 AND COALESCE(NULLIF(images[1], ''), "upscaledImages"[1]) NOT LIKE 'history/post/%'`,
+            values: [postID, images, upscaledImages]
+        })
+    }
+
+    /** Update tag image history record */
+    public static archiveTagImage = async (tag: string, image: string) => {
+        await SQLQuery.run({
+            text: /*sql*/`UPDATE "tag history" SET image = $2
+                WHERE tag = $1 AND image <> '' AND image NOT LIKE 'history/tag/%'`,
+            values: [tag, image]
+        })
+    }
+
+    /** Check if the post image is referenced by any history record */
+    public static postImageReferenced = async (postID: string, image: string, historyID: string) => {
+        const result = await SQLQuery.run({
+            text: /*sql*/`SELECT 1 FROM "post history" WHERE "postID" = $1
+                AND ($2 = ANY(images) OR $2 = ANY("upscaledImages")) AND "historyID" <> $3 LIMIT 1`,
+            values: [postID, image, historyID]
+        })
+        return Boolean(result.length)
+    }
+
+    /** Check if the tag image is referenced by any history record */
+    public static tagImageReferenced = async (tag: string, image: string, historyID: string) => {
+        const result = await SQLQuery.run({
+            text: /*sql*/`SELECT 1 FROM "tag history" WHERE tag = $1 AND image = $2 AND "historyID" <> $3 LIMIT 1`,
+            values: [tag, image, historyID]
+        })
+        return Boolean(result.length)
+    }
+
     /** Get post history */
     public static postHistory = async (postID?: string | number, offset?: number, limit?: number, search?: string, username?: string) => {
         let i = 1
@@ -321,7 +358,7 @@ export default class SQLHistory {
                     SELECT "post history".*
                     FROM "post history"
                     ${whereQueries ? `WHERE ${whereQueries}` : ""}
-                    ORDER BY "post history"."date" DESC
+                    ORDER BY "post history"."date" DESC, "post history"."historyID" DESC
                     ${limit ? `LIMIT $${limitValue}` : "LIMIT 100"} ${offset ? `OFFSET $${i}` : ""}
                 )
                 SELECT "post history".*, history_count."historyCount",
@@ -339,7 +376,7 @@ export default class SQLHistory {
                 CROSS JOIN history_count
                 LEFT JOIN users ON users."username" = "post history"."user"
                 LEFT JOIN posts ON posts."postID" = "post history"."postID"
-                ORDER BY "post history"."date" DESC
+                ORDER BY "post history"."date" DESC, "post history"."historyID" DESC
             `),
             values: []
         }
@@ -405,7 +442,7 @@ export default class SQLHistory {
                 CROSS JOIN user_data
                 LEFT JOIN posts ON posts."postID" = "post history"."postID"
                 WHERE "post history"."user" = $1
-                ORDER BY "post history"."date" DESC
+                ORDER BY "post history"."date" DESC, "post history"."historyID" DESC
             `),
             values: [username]
         }
@@ -498,7 +535,7 @@ export default class SQLHistory {
                     FROM "note history"
                     ${whereQueries ? `WHERE ${whereQueries}` : ""}
                     ${whereQueries ? "AND" : "WHERE"} EXISTS (SELECT 1 FROM images WHERE images."postID" = "note history"."postID")
-                    ORDER BY "note history"."updatedDate" DESC
+                    ORDER BY "note history"."updatedDate" DESC, "note history"."historyID" DESC
                     ${limit ? `LIMIT $${limitValue}` : "LIMIT 100"} ${offset ? `OFFSET $${i}` : ""}
                 ),
                 post_json AS (
@@ -522,7 +559,7 @@ export default class SQLHistory {
                 CROSS JOIN history_count
                 LEFT JOIN "users" ON users."username" = "note history"."updater"
                 JOIN post_json ON post_json."postID" = "note history"."postID"
-                ORDER BY "note history"."updatedDate" DESC
+                ORDER BY "note history"."updatedDate" DESC, "note history"."historyID" DESC
         `),
         values: []
         }
@@ -605,7 +642,7 @@ export default class SQLHistory {
                 CROSS JOIN user_data
                 JOIN post_json ON post_json."postID" = "note history"."postID"
                 WHERE "note history"."updater" = $1
-                ORDER BY "note history"."updatedDate" DESC
+                ORDER BY "note history"."updatedDate" DESC, "note history"."historyID" DESC
             `),
             values: [username]
         }
@@ -695,7 +732,7 @@ export default class SQLHistory {
                     SELECT "group history".*
                     FROM "group history"
                     ${whereQueries ? `WHERE ${whereQueries}` : ""}
-                    ORDER BY "group history"."date" DESC
+                    ORDER BY "group history"."date" DESC, "group history"."historyID" DESC
                     ${limit ? `LIMIT $${limitValue}` : "LIMIT 100"} ${offset ? `OFFSET $${i}` : ""}
                 )
                 SELECT "group history".*, history_count."historyCount",
@@ -710,7 +747,7 @@ export default class SQLHistory {
                 FROM history_page AS "group history"
                 CROSS JOIN history_count
                 LEFT JOIN users ON users."username" = "group history"."user"
-                ORDER BY "group history"."date" DESC
+                ORDER BY "group history"."date" DESC, "group history"."historyID" DESC
             `),
             values: []
         }
@@ -769,7 +806,7 @@ export default class SQLHistory {
                 CROSS JOIN history_count
                 CROSS JOIN user_data
                 WHERE "group history"."user" = $1
-                ORDER BY "group history"."date" DESC
+                ORDER BY "group history"."date" DESC, "group history"."historyID" DESC
             `),
             values: [username]
         }

@@ -287,11 +287,9 @@ export default class SQLMessage {
                 json_agg(DISTINCT "message recipients".*) AS "recipientData"
                 FROM messages
                 JOIN "message recipients" ON messages."messageID" = "message recipients"."messageID"
-                 WHERE 
-                (messages."creator" = $1 AND (messages."delete" = false 
-                AND (messages."read" = false OR messages."read" IS NULL))) OR 
-                ("message recipients".recipient = $1 AND ("message recipients".delete = false 
-                AND (("message recipients".read = false OR "message recipients".read IS NULL))))
+                WHERE (messages.creator = $1 AND messages."delete" IS NOT TRUE AND messages.read = false)
+                   OR ("message recipients".recipient = $1 AND "message recipients"."delete" IS NOT TRUE
+                       AND "message recipients".read IS NOT TRUE)
                 GROUP BY messages."messageID"
             `),
         values: [username]

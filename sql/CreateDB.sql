@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS "users" (
     "savedSearches" jsonb,
     "themeSettings" jsonb,
     "gazeHistory" text[],
+    "gazeUpdatedAt" bigint,
     "blacklist" text,
     "showR18" boolean,
     "premium" boolean,
@@ -103,7 +104,7 @@ CREATE TABLE IF NOT EXISTS "unverified posts" (
     "type" text,
     "rating" text,
     "style" text,
-    "parentID" bigint REFERENCES "unverified posts" ("postID") ON UPDATE CASCADE ON DELETE SET NULL,
+    "parentID" bigint REFERENCES "posts" ("postID") ON UPDATE CASCADE ON DELETE SET NULL,
     "posted" date,
     "uploadDate" timestamptz,
     "updatedDate" timestamptz,
@@ -589,6 +590,7 @@ CREATE TABLE IF NOT EXISTS "tag edit requests" (
     "twitter" text,
     "fandom" text,
     "wikipedia" text,
+    "r18" boolean,
     "pixivTags" text[],
     "danbooruTag" text,
     "featuredPost" bigint REFERENCES "posts" ("postID") ON UPDATE CASCADE ON DELETE SET NULL,
@@ -701,6 +703,7 @@ CREATE TABLE IF NOT EXISTS "tag history" (
     "twitter" text,
     "fandom" text,
     "wikipedia" text,
+    "r18" boolean,
     "pixivTags" text[],
     "danbooruTag" text,
     "featuredPost" bigint REFERENCES "posts" ("postID") ON UPDATE CASCADE ON DELETE SET NULL,
@@ -899,8 +902,6 @@ CREATE INDEX IF NOT EXISTS "idx_unverified_tags" ON "unverified tags" ("tag" ASC
 CREATE INDEX IF NOT EXISTS "idx_unverified_aliases" ON "unverified aliases" ("tag", "alias");
 CREATE INDEX IF NOT EXISTS "idx_unverified_notes" ON "unverified notes" ("noteID" ASC NULLS LAST);
 CREATE INDEX IF NOT EXISTS "idx_sessions_expire" ON "sessions" ("expires");
-CREATE INDEX IF NOT EXISTS "idx_tag_map_tags_gin" ON "tag map tags" USING gin ("tags");
-CREATE INDEX IF NOT EXISTS "idx_tag_map_posts_gin" ON "tag map posts" USING gin ("posts");
 CREATE INDEX IF NOT EXISTS "idx_posts_active" ON posts("postID") WHERE deleted = false AND hidden = false;
 CREATE INDEX IF NOT EXISTS "idx_posts_uploaddate_desc" ON posts ("uploadDate" DESC);
 CREATE INDEX IF NOT EXISTS "idx_posts_uploaddate_asc" ON posts ("uploadDate" ASC);

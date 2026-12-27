@@ -10,7 +10,9 @@
     "pm2": "pm2 start ecosystem.config.js --env production",
     "ssh": "dotenv -e .env -- sh -c 'ssh -i \"$SSH_KEY_PATH\" \"$SSH_USER\"@\"$SSH_HOST\"'",
     "sitemap": "node sitemap.ts",
-    "clean": "del-cli ./dist"
+    "clean": "del-cli ./dist",
+    "test": "node tests/Run.ts",
+    "test:frontend": "node tests/Run.ts --frontend"
   },
   "keywords": [
     "moe",
@@ -51,6 +53,7 @@
     "del-cli": "^7.0.0",
     "dotenv-cli": "^11.0.0",
     "javascript-obfuscator": "^5.4.1",
+    "playwright-core": "^1.66.1",
     "pm2": "^7.0.4",
     "react-router-dom": "^7.13.2",
     "typescript": "^7.0.2",

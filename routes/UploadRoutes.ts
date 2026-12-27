@@ -298,7 +298,9 @@ const CreateRoutes = (app: Express) => {
         let newType = type
 
         let imgChanged = await serverFunctions.posts.imagesChanged(post.images, images, false, oldR18)
-        if (!imgChanged) imgChanged = await serverFunctions.posts.imagesChanged(post.images, upscaledImages, true, oldR18)
+        if (!imgChanged && (post.hasUpscaled || upscaledImages.length)) {
+          imgChanged = await serverFunctions.posts.imagesChanged(post.images, upscaledImages, true, oldR18)
+        }
 
         let imageOrderHashes = serverFunctions.posts.imageOrderHashes(post)
 
@@ -316,6 +318,10 @@ const CreateRoutes = (app: Express) => {
 
         let {hasOriginal, hasUpscaled, imageFilenames, upscaledImageFilenames, imageOrders, inferredType} = 
         await serverFunctions.upload.insertImages(postID, {images, upscaledImages, type, rating, source, characters, imgChanged})
+        if (!imgChanged) {
+          hasOriginal = post.hasOriginal
+          hasUpscaled = post.hasUpscaled
+        }
         let {newSlug} = await serverFunctions.upload.updatePost(postID, {artists, type: inferredType, rating, style, source, parentID, hasOriginal, hasUpscaled,
         updater: req.session.username, updatedDate})
 
@@ -594,6 +600,7 @@ const CreateRoutes = (app: Express) => {
           upscaledVanillaBuffers = deletionResult.upscaledVanillaBuffers
         }
 
+        if (post?.parentID) await sql.post.deleteChild(newPostID)
         if (unverified.parentID) {
           await sql.post.insertChild(newPostID, unverified.parentID)
         }
@@ -616,8 +623,9 @@ const CreateRoutes = (app: Express) => {
         } as SourceData
 
         const {artists, characters, series, tags: allTags} = await serverFunctions.tags.unverifiedTagCategories(unverified.tags)
-        let newTags = allTags.filter((t) => unverified.newTags?.includes?.(t.tag))
-        let tags = allTags.map((t) => t.tag)
+        const tags = allTags.map((t) => t.tag)
+        const existingTags = new Set(await sql.tag.existingTags(tags))
+        const newTags = allTags.filter((t) => !existingTags.has(t.tag))
 
         let type = unverified.type
         let rating = unverified.rating
@@ -626,6 +634,10 @@ const CreateRoutes = (app: Express) => {
         await serverFunctions.upload.insertImages(newPostID, {unverifiedImages: true, images: unverified.images, 
         upscaledImages: unverified.images, type, rating, source: sourceData, characters, imgChanged})
 
+        if (post && !imgChanged) {
+          hasOriginal = post.hasOriginal
+          hasUpscaled = post.hasUpscaled
+        }
         let {newSlug} = await serverFunctions.upload.updatePost(newPostID, {artists, type: inferredType, rating, style, hasOriginal, hasUpscaled,
         source: sourceData, uploader: unverified.uploader, updater: unverified.updater, uploadDate: unverified.uploadDate,
         parentID: unverified.parentID, updatedDate: unverified.updatedDate, approver: req.session.username})
@@ -661,9 +673,6 @@ const CreateRoutes = (app: Express) => {
           }
         }
 
-        const unverifiedPost = await sql.post.unverifiedPost(postID)
-        if (unverifiedPost) await serverFunctions.posts.deleteUnverifiedPost(unverifiedPost)
-
         if (post) {
           await serverFunctions.posts.migratePost(post.postID, oldType, newType, oldR18, newR18)
         }
@@ -674,6 +683,9 @@ const CreateRoutes = (app: Express) => {
           imageFilenames, upscaledImageFilenames, imageOrders, unverifiedImages: true, tagGroups: post.tagGroups, 
           addedTagGroups, removedTagGroups, username: updater, reason})
         }
+
+        const unverifiedPost = await sql.post.unverifiedPost(postID)
+        if (unverifiedPost) await serverFunctions.posts.deleteUnverifiedPost(unverifiedPost)
 
         let subject = "Notice: Post has been approved"
         let message = `${functions.config.getDomain()}/post/${newPostID} has been approved. Thanks for the submission!`

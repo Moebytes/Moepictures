@@ -1317,6 +1317,7 @@ export const useInvalidateComments = () => {
     const dispatch = useDispatch()
 
     return () => {
+        functions.cache.clearResponseCacheKey("/api/post/comments")
         dispatch(api.util.invalidateTags(["Comments", "Post"]))
     }
 }

@@ -442,3 +442,6 @@ BEGIN
   RETURN dist;
 END;
 $$ LANGUAGE plpgsql IMMUTABLE STRICT;
+
+CREATE INDEX IF NOT EXISTS "idx_tag_map_tags_gin" ON "tag map tags" USING gin ("tags");
+CREATE INDEX IF NOT EXISTS "idx_tag_map_posts_gin" ON "tag map posts" USING gin ("posts");

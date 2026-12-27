@@ -63,12 +63,12 @@ const TagPage: React.FunctionComponent = () => {
     const [appendImages, setAppendImages] = useState([] as string[])
     const [postIndex, setPostIndex] = useState(0)
     const [relatedTags, setRelatedTags] = useState([] as string[])
-    const [historyID, setHistoryID] = useState(null as string | null)
     const [featuredImage, setFeaturedImage] = useState("")
     const [favorited, setFavorited] = useState(false)
     const [count, setCount] = useState(0)
     const navigate = useNavigate()
     const location = useLocation()
+    const historyID = new URLSearchParams(location.search).get("history")
     const [loading, setLoading] = useState(true)
     let {tag: tagName} = useParams() as {tag: string}
     const invalidateTag = useInvalidateTag()
@@ -84,8 +84,6 @@ const TagPage: React.FunctionComponent = () => {
         setSidebarText("")
         functions.dom.changeTitle(`${functions.util.toProperCase(tagName.replaceAll("-", " "))}`, i18n)
         setHeaderText(`${functions.util.toProperCase(tagName.replaceAll("-", " "))}`)
-        const historyParam = new URLSearchParams(window.location.search).get("history")
-        setHistoryID(historyParam)
     }, [location])
 
     useEffect(() => {
@@ -510,7 +508,6 @@ const TagPage: React.FunctionComponent = () => {
 
     const currentHistory = (key?: string) => {
         navigate(`/tag/${encodeURIComponent(key ? key : tagName)}`)
-        setHistoryID(null)
         setTagFlag(true)
     }
 

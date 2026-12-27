@@ -690,7 +690,7 @@ const GroupRoutes = (app: Express) => {
             const group = await sql.group.group(slug as string)
             if (!group) return void res.status(400).send("Bad group")
             const groupHistory = await sql.history.groupHistory(group.groupID)
-            if (groupHistory[0]?.historyID === historyID) {
+            if (!groupHistory.slice(1).some((entry) => entry.historyID === historyID)) {
                 return void res.status(400).send("Bad request")
             } else {
                 await sql.history.deleteGroupHistory(historyID)

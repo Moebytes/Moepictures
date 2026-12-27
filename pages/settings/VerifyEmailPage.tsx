@@ -46,8 +46,8 @@ const VerifyEmailPage: React.FunctionComponent = () => {
     }
 
     useEffect(() => {
-        updateCaptcha()
-    }, [session, theme])
+        if (session.cookie) updateCaptcha()
+    }, [session.cookie, theme])
 
     useEffect(() => {
         setHideNavbar(false)

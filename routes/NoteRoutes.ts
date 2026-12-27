@@ -260,7 +260,7 @@ const NoteRoutes = (app: Express) => {
 
             await serverFunctions.upload.updateTagGroups(postID, {unverified: true, oldTagGroups: [], newTagGroups: post.tagGroups})
 
-            const notes = await sql.note.notes(postID, order)
+            const notes = await sql.note.notes(originalPostID, order)
             let {addedEntries, removedEntries} = functions.compare.parseNoteChanges(notes, data)
             for (const item of data) {
                 await sql.note.insertUnverifiedNote(postID, originalPostID, req.session.username, order, item.transcript, item.translation, item.x, 
@@ -343,6 +343,14 @@ const NoteRoutes = (app: Express) => {
             if (!permissions.isMod(req.session)) return void res.status(403).end()
             const unverified = await sql.post.unverifiedPost(postID)
             if (!unverified) return void res.status(400).send("Bad postID")
+            if (!unverified.isNote || unverified.originalID !== originalID) return void res.status(400).send("Bad originalID")
+
+            const notes = await sql.note.notes(originalID, order)
+            await insertNotes(notes, data, {postID: originalID, order, username})
+            
+            const changes = functions.compare.parseNoteChanges(notes, data)
+            await sql.history.insertNoteHistory({postID: originalID, order, updater: username, notes: JSON.stringify(data),
+                ...changes, reason: unverified.reason})
             await sql.post.deleteUnverifiedPost(postID)
             for (let i = 0; i < unverified.images.length; i++) {
                 const file = functions.link.getImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].filename)
@@ -351,15 +359,7 @@ const NoteRoutes = (app: Express) => {
                 await serverFunctions.files.deleteUnverifiedFile(upscaledFile)
             }
 
-            const notes = await sql.note.notes(originalID, order)
-            await insertNotes(notes, data, {postID, order, username})
-
-            const unverifiedNotes = await sql.note.unverifiedNotes(postID, order)
-            for (const unverifiedNote of unverifiedNotes) {
-                await sql.note.deleteUnverifiedNote(unverifiedNote.noteID)
-            }
-
-            let message = `Notes you added on ${functions.config.getDomain()}/post/${postID} have been approved. Thanks for the contribution!`
+            let message = `Notes you added on ${functions.config.getDomain()}/post/${originalID} have been approved. Thanks for the contribution!`
             await serverFunctions.systemMessage(username, "Notice: Notes have been approved", message)
 
             res.status(200).send("Success")
@@ -426,8 +426,9 @@ const NoteRoutes = (app: Express) => {
             if (Number.isNaN(Number(historyID))) return void res.status(400).send("Invalid historyID")
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!permissions.isAdmin(req.session)) return void res.status(403).end()
+            if (!postID || !Number.isInteger(Number(order)) || Number(order) < 1) return void res.status(400).send("Bad note")
             const noteHistory = await sql.history.noteHistory(postID, order)
-            if (noteHistory[0]?.historyID === historyID) {
+            if (!noteHistory.slice(1).some((entry) => entry.historyID === historyID)) {
                 return void res.status(400).send("Bad historyID")
             } else {
                 await sql.history.deleteNoteHistory(historyID)
