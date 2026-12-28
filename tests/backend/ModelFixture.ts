@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+ * Moepictures - A cute and moe anime image board ❤          *
+ * Copyright © 2026 Moebytes <moebytes.com>                  *
+ * Licensed under CC BY-NC 4.0. See license.txt for details. *
+ * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+
 // Stand in for the Python executables while exercising file I/O, arguments and output parsing.
 import assert from "assert/strict"
 import {basename} from "path"
