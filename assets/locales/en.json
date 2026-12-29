@@ -593,7 +593,8 @@
         "error": "Sorry, something went wrong with this request.",
         "paymentError": "Sorry, there was an error processing your payment.",
         "premiumUpgrade": "Your account was successfully upgraded to premium!",
-        "premiumRestored": "Your premium subscription has been restored!"
+        "premiumRestored": "Your premium subscription has been restored!",
+        "gazeSynced": "Synced gaze history!"
     },
     "placeholder": {
         "enterFavgroupName": "Enter favgroup name...",
@@ -2150,6 +2151,9 @@
         },
         "searchHistory": {
             "header": "Your search history is now tracked, and you can return to posts you visited but forgot to favorite!"
+        },
+        "gazeHistory": {
+            "header": "Track the history of every thumbnail you have seen. Never lose sight of a post again!"
         },
         "favoriteGroups": {
             "header": "Organize posts into custom personal groups and edit the privacy level of each!"
