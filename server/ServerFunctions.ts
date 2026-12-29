@@ -121,7 +121,7 @@ export default class ServerFunctions {
             req.session.previousCaptchaAnswer === captchaResponse?.trim()
     }
 
-    public static sendEncrypted = (data: any, req: Request, res: Response) => {
+    public static sendEncrypted = (data: unknown, req: Request, res: Response) => {
         if (req.session.apiKey) return res.status(200).send(data)
         if (permissions.noAPIEncryption(req.session)) return res.status(200).send(data)
         if (!req.session.publicKey) return res.status(401).send("No public key")
@@ -129,7 +129,7 @@ export default class ServerFunctions {
         return res.status(200).send(encrypted)
     }
 
-    public static sendEncryptedGZip = async (data: any, req: Request, res: Response) => {
+    public static sendEncryptedGZip = async (data: unknown, req: Request, res: Response) => {
         const encrypt = !req.session.apiKey && !permissions.noAPIEncryption(req.session)
         if (encrypt && !req.session.publicKey) return res.status(401).send("No public key")
 

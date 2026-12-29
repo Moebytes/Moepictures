@@ -42,7 +42,7 @@ import permissions from "../../structures/Permissions"
 import {PostSearch, ChildPost, PostHistory, GroupPosts, SourceData, Image} from "../../types/Types"
 import "./styles/postpage.less"
 
-let viewPromise = null as any
+let viewPromise: Promise<unknown> | null = null
 
 const PostPage: React.FunctionComponent = () => {
     const {language, i18n} = useThemeSelector()

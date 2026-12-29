@@ -17,7 +17,7 @@ export default class HTTPFunctions {
     private static serverKeyPromise: Promise<string> | null = null
     public static lockManager = {} as {[key: string]: Promise<any> | null}
 
-    public static getBuffer = async (link: string, headers?: any) => {
+    public static getBuffer = async (link: string, headers?: HeadersInit) => {
         try {
             let buffer = await fetch(link, {headers, credentials: "include"}).then((r) => r.arrayBuffer())
             return buffer
@@ -26,7 +26,7 @@ export default class HTTPFunctions {
         }
     }
     
-    public static postBuffer = async (link: string, data: any, session: Session, moreHeaders?: any) => {
+    public static postBuffer = async (link: string, data: unknown, session: Session, moreHeaders?: {[key: string]: string}) => {
         const headers = {"Content-Type": "application/json", "x-csrf-token": session.csrfToken, ...moreHeaders}
         return fetch(link, {method: "POST", headers, credentials: "include", body: JSON.stringify(data)}).then((r) => r.arrayBuffer())
     }

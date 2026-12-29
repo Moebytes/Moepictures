@@ -29,7 +29,7 @@ test("PUT /api/group/reorder: rejects duplicate positions", async () => {
     assert.ok((await admin.get("group/history?slug=spring")).some((h) => h.slug === slug))
     await contributor.delete("group/delete?slug=spring", 403)
     await admin.delete("group/delete?slug=spring")
-    assert.deepEqual(await rows('SELECT * FROM "group map"'), [])
+    assert.deepEqual(await rows("SELECT * FROM \"group map\""), [])
 })
 
 test("POST /api/group/edit/request/fulfill: keeps dismissed changes out", async () => {

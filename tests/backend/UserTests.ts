@@ -70,7 +70,7 @@ test("POST /api/user/logout-sessions: keeps the current session", async () => {
     await first.post("user/logout-sessions")
     assert.equal((await first.session()).username, "alice")
     await second.get("user/session", 401)
-    assert.deepEqual((await rows('SELECT type FROM "login history" ORDER BY "loginID"')).map((r) => r.type),
+    assert.deepEqual((await rows("SELECT type FROM \"login history\" ORDER BY \"loginID\"")).map((r) => r.type),
         ["login", "login failed", "login"])
 })
 
@@ -169,7 +169,7 @@ test("POST /api/user/ban: blocks writes and sends a notice", async () => {
     assert.equal(await alice.post("thread/create", {}, 403), "You are banned")
     await admin.post("user/unban", {username: "alice"})
     assert.equal((await alice.session()).banned, false)
-    assert.deepEqual((await rows('SELECT title FROM messages ORDER BY "messageID"')).map((r) => r.title),
+    assert.deepEqual((await rows("SELECT title FROM messages ORDER BY \"messageID\"")).map((r) => r.title),
         ["Notice: You were banned", "Notice: You were unbanned"])
 })
 
@@ -210,7 +210,7 @@ test("GET /api/user/changeemail: binds the link to the account", async () => {
     await bob.get(change, 400)
     assert.equal((await bob.session()).email, newEmail)
     assert.equal((await bob.get("user/login/history"))[0].type, "email changed")
-    assert.deepEqual(await rows('SELECT * FROM "email tokens"'), [])
+    assert.deepEqual(await rows("SELECT * FROM \"email tokens\""), [])
 })
 
 test("GET /api/user/verifylogin: trusts a confirmed IP once", async () => {
@@ -244,7 +244,7 @@ test("POST /api/user/changeusername: updates favorites and enforces cooldown", a
     const captchaResponse = await owner.captcha()
     await owner.post("user/changeusername", {newUsername: "Rose", captchaResponse})
     assert.equal((await owner.session()).username, "rose")
-    assert.equal((await one('SELECT username FROM "tag favorites"')).username, "rose")
+    assert.equal((await one("SELECT username FROM \"tag favorites\"")).username, "rose")
     await owner.post("user/changeusername", {newUsername: "Daisy", captchaResponse}, 429)
 })
 

@@ -189,7 +189,7 @@ const MessageRoutes = (app: Express) => {
             if (!canView && !permissions.isMod(req.session)) return void res.status(403).send("No permission to view replies")
             let result = await sql.message.messageReplies(messageID, Number(offset))
             if (!req.session.showR18) {
-                result = result.filter((r: any) => !r.r18)
+                result = result.filter((r) => !r.r18)
             }
             serverFunctions.sendEncrypted(result, req, res)
         } catch (e) {

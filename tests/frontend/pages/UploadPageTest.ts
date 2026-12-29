@@ -28,7 +28,7 @@ test("UploadPage: publishes the file, title and tags", async (t) => {
     assert.deepEqual(await sample(thumbnail), await sample(sharp(png)))
     const title = page.locator(".upload-container-row").filter({hasText: /^Title:/}).locator("input")
     await title.fill("Spring garden")
-    const tags = page.locator('.upload-textarea[contenteditable="true"]').last()
+    const tags = page.locator(".upload-textarea[contenteditable=\"true\"]").last()
     await tags.fill("garden flower rose tree grass")
     await tags.blur()
     const [response] = await Promise.all([
@@ -40,7 +40,7 @@ test("UploadPage: publishes the file, title and tags", async (t) => {
     assert.equal(payload.source.title, "Spring garden")
     assert.equal(payload.imageChunks.length, 1)
     assert.equal(payload.imageChunks[0].bytes, undefined)
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     const live = await admin.get("post?postID=" + postID)
     assert.equal(live.title, "Spring garden")
     for (const tag of ["garden", "flower", "rose", "tree", "grass"]) assert.ok(live.tags.includes(tag), tag)

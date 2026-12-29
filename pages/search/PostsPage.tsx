@@ -16,7 +16,7 @@ import functions from "../../functions/Functions"
 import {useThemeSelector, useInteractionActions, useSessionSelector, useLayoutActions, 
 useActiveActions, useLayoutSelector} from "../../store"
 
-let scrollTimer = null as any
+let scrollTimer: ReturnType<typeof setTimeout> | undefined
 let lastPos = 0
 
 const PostsPage: React.FunctionComponent = (props) => {

@@ -20,8 +20,7 @@ import path from "path"
 import functions from "../../functions/Functions"
 import AnchoredPopup from "../../ui/AnchoredPopup"
 
-let timer = null as any
-let timeout = null as any
+let timer: ReturnType<typeof setTimeout> | undefined
 let id = 0
 
 const PostAnimation = forwardRef<PostWrapperRef, PostWrapperProps>((props, parentRef) => {
@@ -70,7 +69,6 @@ const PostAnimation = forwardRef<PostWrapperRef, PostWrapperProps>((props, paren
     }
 
     const cancelAnimation = () => {
-        clearTimeout(timeout)
         window.cancelAnimationFrame(id)
     }
 
@@ -277,12 +275,11 @@ const PostAnimation = forwardRef<PostWrapperRef, PostWrapperProps>((props, paren
                     draw()
                     lastFrame = pos
                 }
-                if (paused || dragging) return clearTimeout(timeout)
+                if (paused || dragging) return
                 id = window.requestAnimationFrame(animate)
             }
             id = window.requestAnimationFrame(animate)
         } return () => {
-            clearTimeout(timeout)
             window.cancelAnimationFrame(id)
         }
     }, [gifData, reverse, seekTo, pixelate, splatter, paused, speed, dragging, dragProgress, imageExpand, fullscreen])

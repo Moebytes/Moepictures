@@ -30,8 +30,7 @@ import mime from "mime-types"
 import functions from "../../functions/Functions"
 import AnchoredPopup from "../../ui/AnchoredPopup"
 
-let timer = null as any
-let timeout = null as any
+let timer: ReturnType<typeof setTimeout> | undefined
 let id = 0
 
 const PostVideo = forwardRef<PostWrapperRef, PostWrapperProps>((props, parentRef) => {
@@ -85,7 +84,6 @@ const PostVideo = forwardRef<PostWrapperRef, PostWrapperProps>((props, parentRef
     }
 
     const cancelAnimation = () => {
-        clearTimeout(timeout)
         videoRef.current?.cancelVideoFrameCallback(id)
     }
 

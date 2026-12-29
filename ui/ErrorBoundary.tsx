@@ -13,10 +13,10 @@ interface Props {
 
 class ErrorBoundary extends React.Component<Props> {
     public state = {
-        error: null as any
+        error: null as Error | null
     }
 
-    public static getDerivedStateFromError = (error: any)  => {
+    public static getDerivedStateFromError = (error: Error) => {
         return {error}
     }
 

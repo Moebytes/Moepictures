@@ -31,7 +31,7 @@ test("PostHistoryRow: keeps the JPEG upscale separate", async (t) => {
     const jpeg = await sharp(png).resize(96, 64).jpeg().toBuffer()
     body.upscaledChunks = (await upload(admin, jpeg, "jpg")).imageChunks
     await admin.post("post/upload", body)
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     const replacement = await sharp(png).negate().png().toBuffer()
     await admin.put("post/edit", {...await upload(admin, replacement), postID, source: {title: "Summer"}})
     const page = await open(t, admin, `/post/history/${postID}/summer`)

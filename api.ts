@@ -30,7 +30,7 @@ type RelatedPageParams = PageParams & {
     totalCount?: number
 }
 
-type RelatedPostsPage = {
+interface RelatedPostsPage {
     posts: PostSearch[]
     totalCount: number
     query: string
@@ -47,7 +47,7 @@ const customFetch: BaseQueryFn<QueryArgs, unknown, {message: string}> = async (a
     }
 }
 
-const getNextPageParam = (lastPage: any, allPages: any[], 
+const getNextPageParam = (lastPage: object[], allPages: unknown[],
     lastPageParam: PageParams, allPageParams: PageParams[]) => {
     if (!lastPage?.length) return undefined
     const nextOffset = lastPageParam.offset + lastPage.length
@@ -55,9 +55,10 @@ const getNextPageParam = (lastPage: any, allPages: any[],
     let countKeys = ["tagCount", "groupCount", "commentCount", 
         "noteCount", "historyCount", "requestCount", "threadCount",
         "messageCount", "replyCount", "reportCount","postCount"]
-    const countKey = countKeys.find((key) => lastPage[0]?.[key] !== undefined)
+    const first = lastPage[0] as {[key: string]: unknown}
+    const countKey = countKeys.find((key) => first?.[key] !== undefined)
 
-    const total = Number(countKey ? lastPage[0][countKey] : lastPage.length)
+    const total = Number(countKey ? first[countKey] : lastPage.length)
 
     if (countKey ? nextOffset >= total : lastPage.length < lastPageParam.limit) {
         return undefined
@@ -66,7 +67,7 @@ const getNextPageParam = (lastPage: any, allPages: any[],
     return {...lastPageParam, offset: nextOffset}
 }
 
-const getPreviousPageParam = (firstPage: any, allPages: any[], 
+const getPreviousPageParam = (firstPage: unknown, allPages: unknown[],
     firstPageParam: PageParams, allPageParams: PageParams[]) => {
     const prevOffset = firstPageParam.offset - firstPageParam.limit
 

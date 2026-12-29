@@ -19,7 +19,7 @@ test("ModNotes: applies the translation to the original", async (t) => {
     const data = [{transcript: "Bonjour", translation: "Hello", x: 2, y: 5, width: 22, height: 9,
         imageWidth: 48, imageHeight: 32, imageHash: "abc"}]
     await alice.post("note/save/request", {postID: originalID, order: 1, data, reason: "Translation"})
-    const {postID} = await one('SELECT "postID" FROM "unverified posts" WHERE "originalID" = $1', originalID)
+    const {postID} = await one("SELECT \"postID\" FROM \"unverified posts\" WHERE \"originalID\" = $1", originalID)
     const body = await review(t, admin, "notes", "note/approve")
     assert.equal(body.postID, postID)
     assert.equal(body.originalID, originalID)

@@ -78,10 +78,7 @@ export const addToGroup = async (postIDs: string[], name: string, username: stri
     let newRating = functions.reduceHighestRating([...existingPosts, ...toAdd])
     await sql.group.updateGroup(groupID, "rating", newRating)
 
-    let toInsert = [] as {postID: string, order: number}[]
-    for (let i = 0; i < toAdd.length; i++) {
-        toInsert.push({postID: toAdd[i].postID, order: maxOrder + i + 1})
-    }
+    const toInsert = toAdd.map((post, i) => ({postID: post.postID, order: maxOrder + i + 1}))
     await sql.group.bulkInsertGroupMappings(groupID, toInsert)
     await sql.group.updateGroup(groupID, "updater", username)
     await sql.group.updateGroup(groupID, "updatedDate", date)
@@ -155,7 +152,7 @@ const GroupRoutes = (app: Express) => {
             const updated = await sql.group.group(newSlug) as GroupPosts
             const changes = functions.compare.parseGroupChanges(group, updated)
             const groupHistory = await sql.history.groupHistory(group.groupID)
-            let posts = group.posts.map((post: any) => ({postID: post.postID, order: post.order}))
+            let posts = group.posts.map((post) => ({postID: post.postID, order: post.order}))
             if (!date) date = new Date().toISOString()
             if (!groupHistory.length) {
                 let vanilla = group as unknown as GroupHistory
@@ -288,7 +285,7 @@ const GroupRoutes = (app: Express) => {
             const slug = functions.post.generateSlug(name)
             const group = await sql.group.group(slug)
             if (!group) return void res.status(400).send("Invalid group")
-            let filteredPosts = group.posts.filter((p: any) => p.postID !== post.postID)
+            let filteredPosts = group.posts.filter((p) => p.postID !== post.postID)
             let rating = functions.reduceHighestRating(filteredPosts)
             await sql.group.updateGroup(group.groupID, "rating", rating)
             await sql.group.deleteGroupPost(group.groupID, postID)
@@ -301,13 +298,13 @@ const GroupRoutes = (app: Express) => {
                 const groupHistory = await sql.history.groupHistory(group.groupID)
                 const updated = await sql.group.group(slug) as GroupPosts
                 const changes = functions.compare.parseGroupChanges(group, updated)
-                let posts = updated.posts.map((post: any) => ({postID: post.postID, order: post.order}))
+                let posts = updated.posts.map((post) => ({postID: post.postID, order: post.order}))
                 if (!date) date = new Date().toISOString()
                 if (!groupHistory.length) {
                     let vanilla = group as unknown as GroupHistory
                 let vanillaUsername = group.creator ?? targetUser
                     vanilla.date = group.createDate
-                    let vanillaPosts = vanilla.posts.map((post: any) => ({postID: post.postID, order: post.order}))
+                    let vanillaPosts = vanilla.posts.map((post) => ({postID: post.postID, order: post.order}))
                     await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date, 
                     rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
                     await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
@@ -338,12 +335,12 @@ const GroupRoutes = (app: Express) => {
             }
             const targetPosts = await sql.search.posts(posts.map((post) => post.postID))
             if (targetPosts.length !== posts.length) return void res.status(400).send("Invalid posts")
-            let added = [] as any[]
-            let removed = [] as any[]
-            let changed = [] as any[]
+            let added = [] as typeof posts
+            let removed = [] as typeof group.posts
+            let changed = [] as typeof posts
             for (let i = 0; i < posts.length; i++) {
                 let newPost = posts[i]
-                let oldPost = group.posts.find((p: any) => String(p.postID) === String(newPost.postID))
+                let oldPost = group.posts.find((p) => String(p.postID) === String(newPost.postID))
                 if (!oldPost) {
                     added.push(newPost)
                 } else {
@@ -354,15 +351,15 @@ const GroupRoutes = (app: Express) => {
             }
             for (let i = 0; i < group.posts.length; i++) {
                 let oldPost = group.posts[i]
-                let newPost = posts.find((p: any) => String(p.postID) === String(oldPost.postID))
+                let newPost = posts.find((p) => String(p.postID) === String(oldPost.postID))
                 if (!newPost) {
                     removed.push(oldPost)
                 }
             }
             let toRemove = [...removed, ...changed]
             let toAdd = [...added, ...changed]
-            let addedPosts = added.map((p: any) => p.postID)
-            let removedPosts = removed.map((p: any) => p.postID)
+            let addedPosts = added.map((p) => p.postID)
+            let removedPosts = removed.map((p) => p.postID)
             if (![...toRemove, ...toAdd].length) return void res.status(200).send("Success")
             await sql.group.bulkDeleteGroupMappings(group.groupID, toRemove)
             await sql.group.bulkInsertGroupMappings(group.groupID, toAdd)
@@ -382,7 +379,7 @@ const GroupRoutes = (app: Express) => {
                 let vanilla = group as unknown as GroupHistory
                 let vanillaUsername = group.creator ?? req.session.username
                 vanilla.date = group.createDate
-                let vanillaPosts = vanilla.posts.map((post: any) => ({postID: post.postID, order: post.order}))
+                let vanillaPosts = vanilla.posts.map((post) => ({postID: post.postID, order: post.order}))
                 await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date, 
                 rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
                 await sql.history.insertGroupHistory({username: req.session.username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
@@ -411,10 +408,7 @@ const GroupRoutes = (app: Express) => {
             let newRating = functions.reduceHighestRating(posts)
             await sql.group.updateGroup(group.groupID, "rating", newRating)
 
-            let newPosts = [] as {postID: string, order: number}[]
-            for (let i = 0; i < posts.length; i++) {
-                newPosts.push({postID: posts[i].postID, order: i + 1})
-            }
+            const newPosts = posts.map((post, i) => ({postID: post.postID, order: i + 1}))
             await sql.group.bulkDeleteGroupMappings(group.groupID, group.posts)
             await sql.group.bulkInsertGroupMappings(group.groupID, newPosts)
             await sql.group.updateGroup(group.groupID, "updater", req.session.username)

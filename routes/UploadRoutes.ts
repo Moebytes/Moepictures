@@ -121,8 +121,8 @@ const CreateRoutes = (app: Express) => {
         let {metadata} = req.body
         const bytes = req.file?.buffer
         if (!bytes?.byteLength) return void res.status(400).send("No chunk bytes")
-        const MB = bytes.byteLength / (1024*1024)
-        if (MB > 100) return void res.status(400).send("Chunk size exceeded")
+        const sizeMB = bytes.byteLength / (1024*1024)
+        if (sizeMB > 100) return void res.status(400).send("Chunk size exceeded")
 
         let userItems = userChunks.get(username) || []
         let userMemory = userItems.reduce((a, c) => a + c.size, 0)
@@ -930,7 +930,7 @@ const CreateRoutes = (app: Express) => {
         if (!post) return void res.status(400).send("Bad postID")
 
         const images = [...post.images].sort((a, b) => a.order - b.order)
-        const selected = order == null ? null : Number(order)
+        const selected = order === null || order === undefined ? null : Number(order)
         if (selected !== null && Number.isNaN(selected)) return void res.status(400).send("Bad order")
 
         const toSplit = images.slice(1).filter((image) => selected === null || image.order === selected)

@@ -36,7 +36,7 @@ mock.method(encryption, "hashAPIKey", (key: string) => createHash("sha256").upda
 
 export {app, sql, services}
 export const currentRequests = new Map<string, number[]>()
-export const rows = (text: string, ...values: unknown[]): Promise<Record<string, any>[]> => sql.run({text, values})
+export const rows = (text: string, ...values: unknown[]): Promise<{[key: string]: any}[]> => sql.run({text, values})
 export const one = async (text: string, ...values: unknown[]) => {
     const result = await rows(text, ...values)
     assert.equal(result.length, 1, text)
@@ -88,7 +88,7 @@ export type Client = Awaited<ReturnType<typeof client>>
 export const client = async (username?: string) => {
     let cookie = ""
     let csrf = ""
-    const request = async (method: string, path: string, data?: unknown, status = 200, headers: Record<string, string> = {}) => {
+    const request = async (method: string, path: string, data?: unknown, status = 200, headers: {[key: string]: string} = {}) => {
         const multipart = data instanceof FormData
         const response = await fetch(base + (path.startsWith("/") ? path : "/api/" + path), {
             method, redirect: "manual", signal: AbortSignal.timeout(10000),
@@ -135,7 +135,7 @@ export const client = async (username?: string) => {
             const {captcha} = await api.get("misc/captcha/create")
             assert.match(captcha, /<svg/)
             const id = decodeURIComponent(cookie.split("=")[1]).slice(2).split(".")[0]
-            const {session} = await one('SELECT session FROM sessions WHERE "sessionID" = $1', id)
+            const {session} = await one("SELECT session FROM sessions WHERE \"sessionID\" = $1", id)
             return session.captchaAnswer
         }
     }

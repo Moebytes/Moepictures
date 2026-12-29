@@ -18,11 +18,11 @@ import {AbstractSource} from "./AbstractSource"
 import serverFunctions from "../server/ServerFunctions"
 
 class DirectImageSource extends AbstractSource {
-    public matches(url: string) { 
+    public matches = (url: string) => {
         return true 
     }
 
-    public async extractImages(url: string): Promise<Buffer[]> {
+    public extractImages = async (url: string) => {
         const buffer = await this.readBody(await serverFunctions.http.fetch(url))
         return [buffer]
     }

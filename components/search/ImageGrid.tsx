@@ -37,8 +37,8 @@ interface Props {
     setImagesLoaded: (value: boolean) => void
 }
 
-let interval = null as any
-let reloadTimer = null as any
+let interval: number | undefined
+let reloadTimer: ReturnType<typeof setTimeout> | undefined
 let reloadedPost = false
 const limit = 100
 const scrollLimit = 24

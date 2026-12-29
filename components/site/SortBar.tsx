@@ -74,7 +74,7 @@ import {PostSort} from "../../types/Types"
 import AnchoredPopup from "../../ui/AnchoredPopup"
 import "./styles/sortbar.less"
 
-let interval = null as any
+let interval: number | undefined
 
 const SortBar: React.FunctionComponent = (props) => {
     const {siteHue, siteSaturation, siteLightness, i18n} = useThemeSelector()

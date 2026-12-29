@@ -130,7 +130,7 @@ const HistoryPage: React.FunctionComponent = () => {
         setRelative(mobile ? true : false)
     }, [mobile])
 
-    const transformHistory = useCallback((rows: any[]) => {
+    const transformHistory = useCallback((rows: History[]) => {
         return rows.map((r) => ({itemType: historyTab, ...r}))
     }, [historyTab])
 
@@ -312,8 +312,7 @@ const HistoryPage: React.FunctionComponent = () => {
                 page={page} setPage={setPage} query={query} refreshKey={refreshKey} limit={limit}/>
         }
         const jsx = [] as React.ReactElement[]
-        let visible = visibleItems as History[]
-        visible = visible.filter((i: any) => i.itemType === historyTab)
+        let visible = visibleItems.filter((i) => i.itemType === historyTab)
         if (!session.showR18) {
             visible = visible.filter((item) => historyTab === "tag" ||  historyTab === "alias" ? 
             !(item as TagHistory).r18 : !functions.post.isR18((item as PostHistory).rating))

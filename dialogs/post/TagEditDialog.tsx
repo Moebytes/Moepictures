@@ -375,8 +375,8 @@ const TagEditDialog: React.FunctionComponent = (props) => {
         if (!tagRef.current) return
         const selection = window.getSelection()!
         if (!selection.rangeCount) return
-        var range = selection.getRangeAt(0)
-        var preCaretRange = range.cloneRange()
+        let range = selection.getRangeAt(0)
+        let preCaretRange = range.cloneRange()
         preCaretRange.selectNodeContents(tagRef.current!)
         preCaretRange.setEnd(range.endContainer, range.endOffset)
         caretPosition = preCaretRange.toString().length

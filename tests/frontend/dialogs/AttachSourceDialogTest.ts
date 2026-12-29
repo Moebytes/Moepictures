@@ -17,7 +17,7 @@ test("AttachSourceDialog: syncs the source file and availability tag", async (t)
     const [upload, added] = await Promise.all([
         page.waitForResponse((r) => r.url().endsWith("/api/post/sourcefile") && r.request().method() === "POST"),
         page.waitForResponse((r) => r.url().endsWith("/api/post/quickedit")),
-        page.locator('.dialog input[type="file"]').setInputFiles({name: "art.psd", mimeType: "image/vnd.adobe.photoshop", buffer})
+        page.locator(".dialog input[type=\"file\"]").setInputFiles({name: "art.psd", mimeType: "image/vnd.adobe.photoshop", buffer})
     ])
     assert.equal(upload.status(), 200)
     const {filekey} = await upload.json()

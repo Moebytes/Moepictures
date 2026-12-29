@@ -24,6 +24,15 @@ import functions from "../functions/Functions"
 const exec = util.promisify(child_process.exec)
 
 export default class ServerUtil {
+    public static scriptOutput = async (command: string) => {
+        try {
+            const {stdout} = await exec(command)
+            return stdout
+        } catch (error) {
+            return (error as {stderr: string}).stderr
+        }
+    }
+
     public static ip = (req: Request) => {
         let ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress
         ip = ip?.toString().replace("::ffff:", "") || ""
@@ -226,7 +235,7 @@ export default class ServerUtil {
         const scriptPath = path.join(__dirname, "../../assets/python/animedetector.py")
         const modelPath = path.join(__dirname, "../../assets/python/animedetector")
         let command = `python3 "${scriptPath}" -i "${imagePath}" -m "${modelPath}"`
-        const str = await exec(command).then((s: any) => s.stdout).catch((e: any) => e.stderr)
+        const str = await this.scriptOutput(command)
         
         fs.unlinkSync(imagePath)
         return str.trim() === "anime"

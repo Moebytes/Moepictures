@@ -227,7 +227,7 @@ const ThreadRoutes = (app: Express) => {
             if (!threadID) return void res.status(400).send("Bad threadID")
             let result = await sql.thread.replies(threadID, Number(offset))
             if (!req.session.showR18) {
-                result = result.filter((r: any) => !r.r18)
+                result = result.filter((r) => !r.r18)
             }
             serverFunctions.sendEncrypted(result, req, res)
         } catch (e) {

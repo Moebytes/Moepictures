@@ -66,10 +66,10 @@ export default class RenderFunctions {
         return segments.filter(Boolean)
     }
 
-    public static insertNodeAtCaret(node: Node) {
-        var selection = window.getSelection()!
+    public static insertNodeAtCaret = (node: Node) => {
+        let selection = window.getSelection()!
         if (selection.rangeCount) {
-            var range = selection.getRangeAt(0)
+            let range = selection.getRangeAt(0)
             range.collapse(false)
             range.insertNode(node)
             range = range.cloneRange()
@@ -200,8 +200,8 @@ export default class RenderFunctions {
         } else {
             const selection = window.getSelection()!
             if (!selection.rangeCount) return 0
-            var range = selection.getRangeAt(0)
-            var preCaretRange = range.cloneRange()
+            let range = selection.getRangeAt(0)
+            let preCaretRange = range.cloneRange()
             preCaretRange.selectNodeContents(ref)
             preCaretRange.setEnd(range.endContainer, range.endOffset)
             caretPosition = preCaretRange.toString().length

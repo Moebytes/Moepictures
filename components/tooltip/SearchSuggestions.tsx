@@ -37,7 +37,7 @@ const SearchSuggestions: React.FunctionComponent<Props> = (props) => {
     const [active, setActive] = useState(props.active)
     const navigate = useNavigate()
 
-    const handleKeydown = (event: any) => {
+    const handleKeydown = (event: KeyboardEvent) => {
         if (!props.active) return
         if (event.key === "Enter") {
             if (!active || !suggestions.length || !suggestions[activeIndex]) return
@@ -144,7 +144,7 @@ const SearchSuggestions: React.FunctionComponent<Props> = (props) => {
     }, [props.text, props.type, search, session, sortedTags])
 
     const generateSuggestionsJSX = () => {
-        let jsx = [] as any
+        let jsx = [] as React.ReactElement[]
         for (let i = 0; i < suggestions.length; i++) {
             if (!suggestions[i]) break
             const tagClick = (event: React.MouseEvent) => {

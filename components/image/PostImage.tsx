@@ -18,7 +18,7 @@ import ReaderIcon from "../../assets/svg/reader.svg"
 import {TransformWrapper, TransformComponent, ReactZoomPanPinchRef} from "react-zoom-pan-pinch"
 import functions from "../../functions/Functions"
 
-let timer = null as any
+let timer: ReturnType<typeof setTimeout> | undefined
 
 const PostImage = forwardRef<PostWrapperRef, PostWrapperProps>((props, parentRef) => {
     const {session} = useSessionSelector()

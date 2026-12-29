@@ -33,7 +33,7 @@ import functions from "../../functions/Functions"
 import AnchoredPopup from "../../ui/AnchoredPopup"
 import "./styles/postmodel.less"
 
-let imageTimer = null as any
+let imageTimer: ReturnType<typeof setTimeout> | undefined
 let id = 0
 
 const PostModel = forwardRef<PostWrapperRef, PostWrapperProps>((props, parentRef) => {
@@ -239,7 +239,7 @@ const PostModel = forwardRef<PostWrapperRef, PostWrapperProps>((props, parentRef
                 renderer.setClearColor(0x000000, 1)
                 setImage(renderer.domElement.toDataURL())
                 renderer.setClearColor(0x000000, 0)
-                imageTimer = null
+                imageTimer = undefined
                 updateEffects()
             }, 50)
         })

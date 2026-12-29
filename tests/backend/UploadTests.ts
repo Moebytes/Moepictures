@@ -19,7 +19,7 @@ test("POST /api/post/upload: joins out-of-order chunks", async (t) => {
     await admin.post("post/upload", body)
     assert.equal(classify.mock.callCount(), 1)
     assert.match(await admin.post("post/upload", body, 400), /Missing image chunk/)
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     const result = await guest.get("post?postID=" + postID)
     assert.equal(result.title, "Garden")
     assert.ok(result.tags.includes("garden"))
@@ -55,7 +55,7 @@ test("POST /api/post/upload: rejects missing or foreign chunks", async (t) => {
     const malformed = await upload(admin, Buffer.from("invalid image"))
     assert.equal(await admin.post("post/upload", malformed, 400), "Invalid images")
     assert.deepEqual(await rows("SELECT * FROM posts"), [])
-    assert.deepEqual(await rows('SELECT * FROM "unverified posts"'), [])
+    assert.deepEqual(await rows("SELECT * FROM \"unverified posts\""), [])
 })
 
 test("POST /api/post/approve: publishes an appealed upload", async (t) => {
@@ -81,7 +81,7 @@ test("POST /api/post/approve: publishes an appealed upload", async (t) => {
     assert.equal((await admin.get(url)).appealed, true)
     await admin.post("post/approve", {postID})
     assert.deepEqual(await alice.get("post/pending"), [])
-    const published = await one('SELECT "postID", uploader, approver FROM posts')
+    const published = await one("SELECT \"postID\", uploader, approver FROM posts")
     assert.equal(published.uploader, "alice")
     assert.equal(published.approver, "diana")
     assert.equal((await guest.get("tag?tag=alice")).type, "artist")
@@ -95,7 +95,7 @@ test("PUT /api/post/edit: restores archived bytes", async (t) => {
     const admin = await client("diana")
     const editor = await client("claire")
     await admin.post("post/upload", await upload(admin))
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     const replacement = await sharp(png).resize(36, 24).negate().png().toBuffer()
     await editor.put("post/edit", {...await upload(editor, replacement), postID}, 403)
     await admin.put("post/edit", {...await upload(admin, replacement), postID, source: {title: "Updated"}})
@@ -132,7 +132,7 @@ test("PUT /api/post/edit: preserves earlier upscales", async (t) => {
     const body = await upload(admin)
     body.upscaledChunks = (await upload(admin, large)).imageChunks
     await admin.post("post/upload", body)
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     const path = "post/history?postID=" + postID
     assert.deepEqual(await admin.get(path), [])
     await admin.put("post/quickedit", {postID, source: {title: "Spring"}})
@@ -181,7 +181,7 @@ test("PUT /api/post/edit: preserves identical images", async (t) => {
     const admin = await client("diana")
     const contributor = await client("claire")
     await admin.post("post/upload", await upload(admin))
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     const original = await admin.get("post?postID=" + postID)
     await contributor.put("post/edit", {...await upload(contributor), postID, source: {title: "Spring"}})
     const history = await admin.get("post/history?postID=" + postID)
@@ -197,23 +197,23 @@ test("POST /api/post/approve: archives files before cleanup", async (t) => {
     const admin = await client("diana")
     const alice = await client("alice")
     await admin.post("post/upload", await upload(admin))
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     const replacement = await sharp(png).negate().png().toBuffer()
     await alice.put("post/edit/unverified", {...await upload(alice, replacement), postID, reason: "New version"})
-    const review = await one('SELECT "postID" FROM "unverified posts" WHERE "originalID" = $1', postID)
+    const review = await one("SELECT \"postID\" FROM \"unverified posts\" WHERE \"originalID\" = $1", postID)
     await admin.post("post/approve", review)
     const history = await admin.get("post/history?postID=" + postID)
     assert.deepEqual(history.map((h) => h.user.username), ["alice", "diana"])
     assert.deepEqual(history.map((h) => h.imageChanged), [true, false])
     assert.deepEqual((await admin.get("/" + history[1].images[0])).bytes, png)
     assert.deepEqual((await admin.get("/" + history[0].images[0])).bytes, replacement)
-    assert.deepEqual(await rows('SELECT * FROM "unverified posts"'), [])
+    assert.deepEqual(await rows("SELECT * FROM \"unverified posts\""), [])
 })
 
 test("POST /api/post/split: moves the second page", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
-    const child = await one('SELECT "postID" FROM posts WHERE "parentID" = $1', postID)
+    const child = await one("SELECT \"postID\" FROM posts WHERE \"parentID\" = $1", postID)
     await checkPages(admin, postID, [png])
     await checkPages(admin, child.postID, [second])
 })
@@ -221,7 +221,7 @@ test("POST /api/post/split: moves the second page", async (t) => {
 test("POST /api/post/flip: reverses parent and child", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
-    const child = await one('SELECT "postID" FROM posts WHERE "parentID" = $1', postID)
+    const child = await one("SELECT \"postID\" FROM posts WHERE \"parentID\" = $1", postID)
     await checkPages(admin, postID, [png])
     await checkPages(admin, child.postID, [second])
     for (const [parentID, id] of [[child.postID, postID], [postID, child.postID]]) {
@@ -235,11 +235,11 @@ test("POST /api/post/flip: reverses parent and child", async (t) => {
 test("POST /api/post/join: restores split pages in order", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
-    const child = await one('SELECT "postID" FROM posts WHERE "parentID" = $1', postID)
+    const child = await one("SELECT \"postID\" FROM posts WHERE \"parentID\" = $1", postID)
     await checkPages(admin, postID, [png])
     await checkPages(admin, child.postID, [second])
     await admin.post("post/join", {postID, nested: false})
-    assert.deepEqual(await rows('SELECT "postID" FROM posts'), [{postID}])
+    assert.deepEqual(await rows("SELECT \"postID\" FROM posts"), [{postID}])
     await checkPages(admin, postID, [png, second])
 })
 
@@ -268,7 +268,7 @@ test("POST /api/post/join-groups: removes the empty group", async (t) => {
     const {admin, postID} = await splitGroups(t)
     await admin.post("post/join-groups", {postID, allGroups: true})
     await checkPages(admin, postID, [png, second])
-    assert.deepEqual(await rows('SELECT "postID" FROM posts'), [{postID}])
+    assert.deepEqual(await rows("SELECT \"postID\" FROM posts"), [{postID}])
     assert.deepEqual(await rows("SELECT * FROM groups"), [])
 })
 
@@ -290,7 +290,7 @@ test("PUT /api/post/edit/unverified: preserves the published image", async (t) =
     const alice = await client("alice")
     await alice.put("post/edit/unverified", {...await upload(alice, second), postID, reason: "Correction"})
     await checkPages(admin, postID, [png])
-    assert.equal((await one('SELECT "originalID" FROM "unverified posts"')).originalID, postID)
+    assert.equal((await one("SELECT \"originalID\" FROM \"unverified posts\"")).originalID, postID)
 })
 
 test("POST /api/post/reject: moves an upload to rejected", async (t) => {

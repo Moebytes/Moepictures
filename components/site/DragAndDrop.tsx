@@ -13,7 +13,7 @@ import {Post, Note} from "../../types/Types"
 import "./styles/draganddrop.less"
 
 let showDrag = false
-let timeout = null as any
+let timeout: ReturnType<typeof setTimeout> | undefined
 
 const DragAndDrop: React.FunctionComponent = (props) => {
     const {session} = useSessionSelector()

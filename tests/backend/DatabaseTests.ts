@@ -34,16 +34,16 @@ test("Database: preserves nested bigint IDs", async () => {
 
 test("Database: updates both tag indexes", async () => {
     const id = await post(["rose", "plant"])
-    const tags = async () => (await one('SELECT tags FROM "tag map tags" WHERE "postID" = $1', id)).tags.sort()
+    const tags = async () => (await one("SELECT tags FROM \"tag map tags\" WHERE \"postID\" = $1", id)).tags.sort()
     assert.deepEqual(await tags(), ["plant", "rose"])
     await sql.tag.updateTag("rose", "tag", "flower")
     assert.deepEqual(await tags(), ["flower", "plant"])
-    assert.deepEqual((await one('SELECT posts FROM "tag map posts" WHERE tag = $1', "flower")).posts, [id])
+    assert.deepEqual((await one("SELECT posts FROM \"tag map posts\" WHERE tag = $1", "flower")).posts, [id])
     await sql.tag.deleteTag("plant")
     assert.deepEqual(await tags(), ["flower"])
-    await rows('DELETE FROM posts WHERE "postID" = $1', id)
-    assert.deepEqual(await rows('SELECT * FROM "tag map tags"'), [])
-    assert.deepEqual(await rows('SELECT * FROM "tag map posts"'), [])
+    await rows("DELETE FROM posts WHERE \"postID\" = $1", id)
+    assert.deepEqual(await rows("SELECT * FROM \"tag map tags\""), [])
+    assert.deepEqual(await rows("SELECT * FROM \"tag map posts\""), [])
 })
 
 test("Database: invalidates cached reads", async () => {

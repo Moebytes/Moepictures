@@ -15,7 +15,7 @@ test("Comments: submits the comment and refreshes", async (t) => {
     const alice = await client("alice")
     const admin = await client("diana")
     await admin.post("post/upload", await upload(admin))
-    const {postID, slug} = await one('SELECT "postID", slug FROM posts')
+    const {postID, slug} = await one("SELECT \"postID\", slug FROM posts")
     const page = await open(t, alice, `/post/${postID}/${slug}`)
     const comment = "These pink flowers are beautiful."
     await page.locator(".comments textarea").fill(comment)

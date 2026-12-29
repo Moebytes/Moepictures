@@ -157,7 +157,7 @@ export default class SQLTag {
 
         let i = 2
         let valueArray = [] as string[]
-        const tagIDs: number[] = tagRows.map((row: any) => row.tagID)
+        const tagIDs: number[] = tagRows.map((row) => row.tagID)
 
         for (let j = 0; j < tagIDs.length; j++) {
             valueArray.push(`($1, $${i})`)
@@ -182,7 +182,7 @@ export default class SQLTag {
         const tagRows = await SQLQuery.run(tagIdQuery)
         if (!tagRows.length) return
 
-        const tagIDs: number[] = tagRows.map((row: any) => row.tagID)
+        const tagIDs: number[] = tagRows.map((row) => row.tagID)
         const tagPlaceholders = tagIDs.map((value, index) => `$${index + 2}`).join(", ")
 
         const query: QueryConfig = {
@@ -372,7 +372,7 @@ export default class SQLTag {
             values: [tag]
         }
         const result = await SQLQuery.run(query, `tag/related${tag}`)
-        return result.flatMap((r: any) => r.related ?? []) as Promise<string[]>
+        return result.flatMap((r) => r.related ?? []) as Promise<string[]>
     }
 
     /** Delete tag. */
@@ -536,7 +536,7 @@ export default class SQLTag {
             values: [tag]
         }
         const result = await SQLQuery.run(query, `/tag/posts/${tag}`)
-        return result.map((r: any) => r.post) as Promise<PostTagged[]>
+        return result.map((r) => r.post) as Promise<PostTagged[]>
     }
 
     /** Get tag from pixiv tag. */
@@ -555,7 +555,7 @@ export default class SQLTag {
 
     /** Insert alias history */
     public static insertAliasHistory = async (username: string, source: string, target: string, type: string, 
-        affectedPosts: any, sourceData: any, reason?: string | null) => {
+        affectedPosts: string[], sourceData: Tag | string, reason?: string | null) => {
         const now = new Date().toISOString()
         const query: QueryArrayConfig = {
             text: /*sql*/`INSERT INTO "alias history" ("user", "date", "source", "target", "type", "affectedPosts", "sourceData", 
@@ -578,7 +578,7 @@ export default class SQLTag {
 
     /** Insert implication history */
     public static insertImplicationHistory = async (username: string, source: string, target: string, type: string, 
-        affectedPosts: any, reason?: string | null) => {
+        affectedPosts: string[], reason?: string | null) => {
         const now = new Date().toISOString()
         const query: QueryArrayConfig = {
             text: /*sql*/`INSERT INTO "implication history" ("user", "date", "source", "target", "type", "affectedPosts", 
@@ -787,7 +787,7 @@ export default class SQLTag {
         const tagMapRows = await SQLQuery.run(tagIDsQuery)
         if (!tagMapRows.length) return
 
-        tagMapRows.forEach((row: any, index: number) => {
+        tagMapRows.forEach((row, index) => {
             values.push(groupID, row.mapID)
             valueArray.push(`($${index * 2 + 1}, $${index * 2 + 2})`)
         })
@@ -820,8 +820,8 @@ export default class SQLTag {
         const tagMapRows = await SQLQuery.run(tagIDsQuery)
         if (!tagMapRows.length) return
 
-        const mapIDs = tagMapRows.map((row: any) => row.mapID)
-        const placeholders = mapIDs.map((_: any, index: number) => `$${index + 2}`).join(", ")
+        const mapIDs = tagMapRows.map((row) => row.mapID)
+        const placeholders = mapIDs.map((_, index) => `$${index + 2}`).join(", ")
 
         const query: QueryConfig = {
             text: functions.multiTrim(/*sql*/`

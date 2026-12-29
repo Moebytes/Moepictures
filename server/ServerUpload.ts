@@ -18,9 +18,9 @@ export default class ServerUpload {
         if (!images.length) return false
         for (let i = 0; i < images.length; i++) {
             if (functions.file.isModel(images[i].link) || functions.file.isZip(images[i].link)) {
-                const MB = images[i].size / (1024*1024)
+                const sizeMB = images[i].size / (1024*1024)
                 const maxSize = functions.file.isModel(images[i].link) ? 10 : 50
-                if (skipMBCheck || MB <= maxSize) continue
+                if (skipMBCheck || sizeMB <= maxSize) continue
                 return false
             }
             const result = functions.byte.bufferFileType(images[i].bytes)?.[0]
@@ -39,11 +39,11 @@ export default class ServerUpload {
                 if (!await serverFunctions.util.isAnime(images[i].bytes)) return false
             }
             if (jpg || png || webp || avif || jxl || gif || mp4 || webm || mp3 || wav) {
-                const MB = images[i].size / (1024*1024)
+                const sizeMB = images[i].size / (1024*1024)
                 const maxSize = functions.validation.maxFileSize({jpg, png, avif, jxl, mp3, wav, gif, webp, mp4, webm})
                 let type = result.typename === "mkv" ? "webm" : result.typename
                 if (images[i].ext !== type) return false
-                if (skipMBCheck || MB <= maxSize) continue
+                if (skipMBCheck || sizeMB <= maxSize) continue
             }
             return false
         }
@@ -67,8 +67,8 @@ export default class ServerUpload {
         if (!tagHistory.length) {
             let vanilla = structuredClone(tag) as unknown as TagHistory
             vanilla.date = tag.createDate 
-            vanilla.aliases = vanilla.aliases.map((alias: any) => alias?.alias)
-            vanilla.implications = vanilla.implications.map((implication: any) => implication?.implication)
+            vanilla.aliases = functions.util.filterNulls(tag.aliases.map((alias) => alias?.alias))
+            vanilla.implications = functions.util.filterNulls(tag.implications.map((implication) => implication?.implication))
             if (vanilla.image && oldBuffer) {
                     const newImagePath = functions.link.getTagHistoryPath(targetTag, 1, vanilla.image)
                     await serverFunctions.files.uploadFile(newImagePath, oldBuffer, false)
@@ -78,7 +78,7 @@ export default class ServerUpload {
             }
             await sql.history.insertTagHistory({username: tag.creator, tag: targetTag, key: targetTag, type: vanilla.type, 
             image: vanilla.image, imageHash: vanilla.imageHash, description: vanilla.description, 
-            aliases: functions.util.filterNulls(vanilla.aliases), implications: functions.util.filterNulls(vanilla.implications), 
+            aliases: vanilla.aliases, implications: vanilla.implications,
             pixivTags: functions.util.filterNulls(vanilla.pixivTags), website: vanilla.website, social: vanilla.social, 
             twitter: vanilla.twitter, fandom: vanilla.fandom, wikipedia: vanilla.wikipedia, danbooruTag: vanilla.danbooruTag, 
             r18: vanilla.r18, featuredPost: vanilla.featuredPost?.postID, imageChanged: false, changes: null})

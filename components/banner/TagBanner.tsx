@@ -16,7 +16,7 @@ import "./styles/tagbanner.less"
 let startX = 0
 let deltaCounter = 0
 let lastDeltaY = 0
-let timer = null as any
+let timer: ReturnType<typeof setTimeout> | undefined
 
 const TagBanner: React.FunctionComponent = (props) => {
     const {session} = useSessionSelector()

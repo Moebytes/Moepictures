@@ -11,7 +11,7 @@ import {Themes, Languages} from "../types/Types"
 import en from "../assets/locales/en.json"
 import ja from "../assets/locales/ja.json"
 
-const translations: Record<string, typeof en> = {en, ja: ja as any}
+const translations: {[key: string]: typeof en} = {en, ja: ja as any}
 
 const themeSlice = createSlice({
     name: "theme",

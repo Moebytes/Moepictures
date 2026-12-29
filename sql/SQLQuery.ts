@@ -156,7 +156,7 @@ export default class SQLQuery {
     const quotedOrPlainIdentifier = /"[^"]+"|[a-zA-Z_][a-zA-Z_0-9]*/g
     const identifiers = queryText.match(quotedOrPlainIdentifier) ?? []
     const normalized = new Set(identifiers.map((identifier) => {
-      return identifier.replaceAll('"', "").toLowerCase()
+      return identifier.replaceAll("\"", "").toLowerCase()
     }))
     return resourceTables.filter((table) => normalized.has(table.toLowerCase()))
   }
@@ -206,7 +206,7 @@ export default class SQLQuery {
   }
 
   /** Set redis cache. */
-  public static setCache = async (cacheKey: string, value: any, EX = 3600) => {
+  public static setCache = async (cacheKey: string, value: unknown, EX = 3600) => {
     if (!redis.isReady) return
     await redis.set(cacheKey, JSON.stringify(value), {EX}).catch(() => null)
   }

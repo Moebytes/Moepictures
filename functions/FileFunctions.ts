@@ -249,7 +249,7 @@ export default class FileFunctions {
 
         for (const [relativePath, file] of Object.entries(zip.files)) {
             if (relativePath.startsWith("__MACOSX") || file.dir) continue
-            if (relativePath.endsWith('animation.json')) hasAnimation = true
+            if (relativePath.endsWith("animation.json")) hasAnimation = true
             if (relativePath.match(/\.(png|jpg|webp|avif)$/)) hasImage = true
         }
         

@@ -105,9 +105,9 @@ const EditTagDialog: React.FunctionComponent = (props) => {
                 const webp = result?.mime === "image/webp"
                 const avif = result?.mime === "image/avif"
                 if (jpg || png || webp || gif || avif) {
-                    const MB = file.size / (1024*1024)
+                    const sizeMB = file.size / (1024*1024)
                     const maxSize = functions.validation.maxTagFileSize({jpg, png, gif, webp, avif})
-                    if (MB <= maxSize) {
+                    if (sizeMB <= maxSize) {
                         let url = URL.createObjectURL(file)
                         let croppedURL = ""
                         if (gif) {

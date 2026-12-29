@@ -20,7 +20,7 @@ export const confirmHistory = async (page: Page, action: string, endpoint: strin
     return response.request()
 }
 
-export const deleteRevision = async (page: Page, admin: Client, entity: string, params: Record<string, string>) => {
+export const deleteRevision = async (page: Page, admin: Client, entity: string, params: {[key: string]: string}) => {
     const endpoint = entity + "/history"
     const path = endpoint + "?" + new URLSearchParams(params)
     const revisions: {historyID: string}[] = await admin.get(path)

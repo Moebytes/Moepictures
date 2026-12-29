@@ -37,7 +37,7 @@ interface Props {
     noFavorite?: boolean
 }
 
-let timer = null as any
+let timer: ReturnType<typeof setTimeout> | undefined
 
 const PostImageOptions: React.FunctionComponent<Props> = (props) => {
     const {i18n, siteHue, siteSaturation, siteLightness} = useThemeSelector()

@@ -191,7 +191,7 @@ test("POST /api/misc/boorulinks: sorts by similarity", async (t) => {
     const guest = await client()
     const row = (link: string, percent: number) => `<div><a href="//${link}"></a><table><tr><td>${percent}% similarity</td></tr></table></div>`
     t.mock.method(axios, "post", async () => ({
-        data: '<div id="pages">' + row("zerochan.net/8", 92) + row("konachan.com/post/show/12", 99) + row("yande.re/post/show/14", 65) + "</div>"
+        data: "<div id=\"pages\">" + row("zerochan.net/8", 92) + row("konachan.com/post/show/12", 99) + row("yande.re/post/show/14", 65) + "</div>"
     }))
     assert.deepEqual(await guest.post("misc/boorulinks", {bytes}), ["https://konachan.com/post/show/12", "https://zerochan.net/8"])
 })

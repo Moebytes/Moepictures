@@ -10,7 +10,7 @@ export class TrackablePromise<T> {
     public state: PromiseState = "pending"
     public promise: Promise<T>
     private resolveFn!: (value: T | PromiseLike<T>) => void
-    private rejectFn!: (reason?: any) => void
+    private rejectFn!: (reason?: unknown) => void
 
     public readonly [Symbol.toStringTag] = "Promise"
 
@@ -19,7 +19,7 @@ export class TrackablePromise<T> {
             this.resolveFn = (value) => {
                 this.state = "fulfilled"
                 resolve(value)
-            };
+            }
             this.rejectFn = (reason) => {
                 this.state = "rejected"
                 reject(reason)

@@ -15,7 +15,7 @@ export default class CryptoFunctions {
     
     public static bufferToPem = (buffer: ArrayBuffer, label: string) => {
         const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)))
-        return `-----BEGIN ${label}-----\n${base64.match(/.{1,64}/g)?.join('\n')}\n-----END ${label}-----`
+        return `-----BEGIN ${label}-----\n${base64.match(/.{1,64}/g)?.join("\n")}\n-----END ${label}-----`
     }
 
     public static pemToBuffer = (pem: string) => {

@@ -21,7 +21,7 @@ export default class DateFunctions {
         return `${hoursStr}${minutesStr}:${secondsStr}`
     }
 
-    public static formatDate(date: Date, yearFirst?: boolean) {
+    public static formatDate = (date: Date, yearFirst?: boolean) => {
         if (!date || Number.isNaN(date.getTime())) return ""
         let year = date.getFullYear()
         let month = (1 + date.getMonth()).toString()

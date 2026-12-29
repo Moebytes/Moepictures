@@ -94,10 +94,7 @@ const FavoriteRoutes = (app: Express) => {
             let newRating = functions.reduceHighestRating([...existingPosts, ...posts])
             await sql.favorite.updateFavGroup(req.session.username, slug, "rating", newRating)
 
-            let toInsert = [] as {postID: string, order: number}[]
-            for (let i = 0; i < posts.length; i++) {
-                toInsert.push({postID: posts[i].postID, order: maxOrder + i + 1})
-            }
+            const toInsert = posts.map((post, i) => ({postID: post.postID, order: maxOrder + i + 1}))
             await sql.favorite.bulkInsertFavgroupMappings(favgroupID, toInsert)
 
             res.status(200).send("Success")
@@ -149,7 +146,7 @@ const FavoriteRoutes = (app: Express) => {
             const slug = functions.post.generateSlug(name)
             const favgroup = await sql.favorite.favgroup(req.session.username, slug)
             if (!favgroup) return void res.status(400).send("Invalid favgroup")
-            let filteredPosts = favgroup.posts.filter((p: any) => String(p.postID) !== String(postID))
+            let filteredPosts = favgroup.posts.filter((p) => String(p.postID) !== String(postID))
             let rating = functions.reduceHighestRating(filteredPosts)
             await sql.favorite.updateFavGroup(req.session.username, slug, "rating", rating)
             await sql.favorite.deleteFavgroupPost(favgroup.favgroupID, postID)
@@ -273,10 +270,7 @@ const FavoriteRoutes = (app: Express) => {
             let newRating = functions.reduceHighestRating(posts)
             await sql.favorite.updateFavGroup(req.session.username, slug, "rating", newRating)
 
-            let newPosts = [] as {postID: string, order: number}[]
-            for (let i = 0; i < posts.length; i++) {
-                newPosts.push({postID: posts[i].postID, order: i + 1})
-            }
+            const newPosts = posts.map((post, i) => ({postID: post.postID, order: i + 1}))
             await sql.favorite.bulkDeleteFavgroupMappings(favgroup.favgroupID, favgroup.posts)
             await sql.favorite.bulkInsertFavgroupMappings(favgroup.favgroupID, newPosts)
 

@@ -62,9 +62,9 @@ import path from "path"
 import {Post, PostFull, PostType, PostRating, PostStyle, UploadTag, UploadImage, UnverifiedPost, SourceFile, UploadableParams, ChildPost} from "../../types/Types"
 import "./styles/uploadpage.less"
 
-let enterLinksTimer = null as any
+let enterLinksTimer: ReturnType<typeof setTimeout> | undefined
 let saucenaoTimeout = false
-let tagsTimer = null as any
+let tagsTimer: ReturnType<typeof setTimeout> | undefined
 let caretPosition = 0
 
 interface Props {
@@ -944,8 +944,8 @@ const UploadPage: React.FunctionComponent<Props> = (props) => {
         }
         const upscaledMB = upscaledFiles.reduce((acc, obj) => acc + obj.size, 0) / (1024*1024)
         const originalMB = originalFiles.reduce((acc, obj) => acc + obj.size, 0) / (1024*1024)
-        const MB = upscaledMB + originalMB
-        if (MB > 300 && !permissions.isMod(session)) {
+        const sizeMB = upscaledMB + originalMB
+        if (sizeMB > 300 && !permissions.isMod(session)) {
             setSubmitError(true)
             if (!submitErrorRef.current) await functions.timeout(20)
             submitErrorRef.current!.innerText = i18n.pages.upload.sizeLimit

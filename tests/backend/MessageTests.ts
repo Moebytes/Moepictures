@@ -48,7 +48,7 @@ test("POST /api/message/softdelete: waits for both participants", async () => {
     await alice.put("message/edit", {...topic, messageID, title: "Roses"})
     assert.equal((await bob.get(url)).title, "Roses")
     await bob.post("message/read", {messageID, forceRead: true})
-    assert.equal((await one('SELECT read FROM "message recipients"')).read, true)
+    assert.equal((await one("SELECT read FROM \"message recipients\"")).read, true)
     await bob.post("message/reply", {messageID, content: "Try watercolor.", r18: false})
     const [reply] = await alice.get(replies)
     assert.equal(reply.creator, "bob")
@@ -76,7 +76,7 @@ test("POST /api/message/forward: revokes former recipients", async () => {
     await claire.delete("message/deleteunread")
     assert.deepEqual(await claire.get("search/messages"), [])
     await alice.delete("message/delete?messageID=" + messageID)
-    assert.deepEqual(await rows('SELECT * FROM "message recipients"'), [])
+    assert.deepEqual(await rows("SELECT * FROM \"message recipients\""), [])
 })
 
 const conversation = async () => {
@@ -115,7 +115,7 @@ test("GET /api/message: restricts reads to participants", async () => {
 test("DELETE /api/message/delete: removes recipients", async () => {
     const {alice, messageID} = await conversation()
     await alice.delete("message/delete?messageID=" + messageID)
-    assert.deepEqual(await rows('SELECT * FROM "message recipients"'), [])
+    assert.deepEqual(await rows("SELECT * FROM \"message recipients\""), [])
 })
 
 test("POST /api/message/reply: credits the sender", async () => {

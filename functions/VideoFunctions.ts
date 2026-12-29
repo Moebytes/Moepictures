@@ -47,7 +47,7 @@ export default class VideoFunctions {
         let frames = [] as ImageBitmap[]
         await new Promise<void>(async (resolve) => {
             let demuxer = new MP4Demuxer(videoFile)
-            let timeout = null as any
+            let timeout: ReturnType<typeof setTimeout> | undefined
             let decoder = new VideoDecoder({
                 output: async (frame: VideoFrame) => {
                     clearTimeout(timeout)
@@ -58,7 +58,7 @@ export default class VideoFunctions {
                         resolve()
                     }, 500)
                 },
-                error: (e: any) => console.error(e)
+                error: (e) => console.error(e)
             })
             const config = await demuxer.getConfig()
             decoder.configure(config)
@@ -72,7 +72,7 @@ export default class VideoFunctions {
         await new Promise<void>(async (resolve) => {
             let demuxer = new JsWebm()
             demuxer.queueData(videoBuffer)
-            let timeout = null as any
+            let timeout: ReturnType<typeof setTimeout> | undefined
             let decoder = new VideoDecoder({
                 output: async (frame: VideoFrame) => {
                     clearTimeout(timeout)
@@ -83,7 +83,7 @@ export default class VideoFunctions {
                         resolve()
                     }, 500)
                 },
-                error: (e: any) => console.error(e)
+                error: (e) => console.error(e)
             })
             while (!demuxer.eof) {
                 demuxer.demux()

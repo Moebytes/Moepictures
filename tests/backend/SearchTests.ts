@@ -185,7 +185,7 @@ test("GET /api/search/tags: sorts and pages by name", async () => {
 test("POST /api/search/similar: matches an exact file hash", async () => {
     const guest = await client()
     const id = await post()
-    await rows('UPDATE images SET hash = md5($1::bytea) WHERE "postID" = $2', png, id)
+    await rows("UPDATE images SET hash = md5($1::bytea) WHERE \"postID\" = $2", png, id)
     assert.deepEqual(ids(await guest.post("search/similar", {bytes: [...png], useMD5: true})), [id])
     assert.deepEqual(await guest.post("search/similar", {bytes: [1, 2, 3], useMD5: true}), [])
 })
@@ -194,7 +194,7 @@ test("GET /api/search/posts: reverses date and image sorts", async () => {
     const premium = await client("claire")
     const first = await post()
     const second = await post()
-    await rows('UPDATE images SET width = 128, size = 200 WHERE "postID" = $1', second)
+    await rows("UPDATE images SET width = 128, size = 200 WHERE \"postID\" = $1", second)
     await rows(`UPDATE posts SET posted = '2025-01-01', bookmarks = 2 WHERE "postID" = $1`, first)
     await rows(`UPDATE posts SET posted = '2025-02-01', bookmarks = 4 WHERE "postID" = $1`, second)
     for (const sort of ["date", "posted", "bookmarks", "filesize", "aspectRatio"]) {
@@ -240,7 +240,7 @@ test("GET /api/search/posts: restricts to one uploader", async () => {
     const guest = await client()
     const alice = await post()
     const bob = await post()
-    await rows('UPDATE posts SET uploader = $1 WHERE "postID" = $2', "bob", bob)
+    await rows("UPDATE posts SET uploader = $1 WHERE \"postID\" = $2", "bob", bob)
     assert.deepEqual(ids(await guest.get("search/posts?query=user:alice")), [alice])
     assert.deepEqual(ids(await guest.get("search/posts?query=user:bob")), [bob])
 })

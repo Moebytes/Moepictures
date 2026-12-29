@@ -66,7 +66,7 @@ const PostRoutes = (app: Express) => {
             }
             result = serverFunctions.files.appendImageLinks(result)
             if (result?.images.length > 1) {
-                result.images = result.images.sort((a: any, b: any) => a.order - b.order)
+                result.images = result.images.sort((a, b) => a.order - b.order)
             }
             // @ts-expect-error
             if (req.session.captchaNeeded) delete result.tags
@@ -85,10 +85,10 @@ const PostRoutes = (app: Express) => {
             let result = await sql.search.posts(postIDs.slice(0, 100))
             result = result.map(serverFunctions.files.appendImageLinks)
             if (!permissions.isMod(req.session)) {
-                result = result.filter((p: any) => !p.hidden)
+                result = result.filter((p) => !p.hidden)
             }
             if (!req.session.showR18) {
-                result = result.filter((p: any) => !functions.post.isR18(p.rating))
+                result = result.filter((p) => !functions.post.isR18(p.rating))
             }
             for (let i = result.length - 1; i >= 0; i--) {
                 const post = result[i]
@@ -394,7 +394,7 @@ const PostRoutes = (app: Express) => {
             if (!post) return void res.status(400).send("Invalid postID") 
             if (post.uploader !== req.session.username && !permissions.isMod(req.session)) return void res.status(403).end()
             if (post.images.length > 1) {
-                post.images = post.images.sort((a: any, b: any) => a.order - b.order)
+                post.images = post.images.sort((a, b) => a.order - b.order)
             }
             serverFunctions.sendEncrypted(post, req, res)
         } catch (e) {
@@ -748,27 +748,23 @@ const PostRoutes = (app: Express) => {
         
                 for (let i = 0; i < artists.length; i++) {
                     if (!artists[i]) continue
-                    let bulkObj = {tag: artists[i], type: "artist", description: "Artist.", image: null, imageHash: null} as any
-                    bulkTagUpdate.push(bulkObj)
+                    bulkTagUpdate.push({tag: artists[i], type: "artist", description: "Artist.", image: null, imageHash: null})
                 }
                 
                 for (let i = 0; i < characters.length; i++) {
                     if (!characters[i]) continue
-                    let bulkObj = {tag: characters[i], type: "character", description: "Character.", image: null, imageHash: null} as any
-                    bulkTagUpdate.push(bulkObj)
+                    bulkTagUpdate.push({tag: characters[i], type: "character", description: "Character.", image: null, imageHash: null})
                 }
 
                 for (let i = 0; i < series.length; i++) {
                     if (!series[i]) continue
-                    let bulkObj = {tag: series[i], type: "series", description: "Series.", image: null, imageHash: null} as any
-                    bulkTagUpdate.push(bulkObj)
+                    bulkTagUpdate.push({tag: series[i], type: "series", description: "Series.", image: null, imageHash: null})
                 }
 
                 for (let i = 0; i < tags.length; i++) {
                     if (!tags[i]) continue
                     if (addedTags.includes(tags[i])) {
-                        let bulkObj = {tag: tags[i], type: tagObjectMapping[tags[i]]?.type || "tag", description: `${functions.util.toProperCase(tags[i]).replaceAll("-", " ")}.`, image: null, imageHash: null} as any
-                        bulkTagUpdate.push(bulkObj)
+                        bulkTagUpdate.push({tag: tags[i], type: tagObjectMapping[tags[i]]?.type || "tag", description: `${functions.util.toProperCase(tags[i]).replaceAll("-", " ")}.`, image: null, imageHash: null})
                     }
                 }
 
@@ -809,10 +805,10 @@ const PostRoutes = (app: Express) => {
 
             const updated = await sql.post.post(postID) as PostSearch
             const updatedCategories = await serverFunctions.tags.tagCategories(updated.tags)
-            updated.artists = updatedCategories.artists.map((a: any) => a.tag)
-            updated.characters = updatedCategories.characters.map((c: any) => c.tag)
-            updated.series = updatedCategories.series.map((s: any) => s.tag)
-            updated.tags = updatedCategories.tags.map((t: any) => t.tag)
+            updated.artists = updatedCategories.artists.map((a) => a.tag)
+            updated.characters = updatedCategories.characters.map((c) => c.tag)
+            updated.series = updatedCategories.series.map((s) => s.tag)
+            updated.tags = updatedCategories.tags.map((t) => t.tag)
             const sourceMap = functions.post.imageSourceMap(updated)
             const linkMap = functions.post.imageLinkMap(updated)
 
@@ -823,10 +819,10 @@ const PostRoutes = (app: Express) => {
                 const vanilla = structuredClone(post) as unknown as PostHistory & Omit<PostFull, "upscaledImages">
                 vanilla.date = vanilla.uploadDate 
                 const categories = await serverFunctions.tags.tagCategories(vanilla.tags)
-                vanilla.artists = categories.artists.map((a: any) => a.tag)
-                vanilla.characters = categories.characters.map((c: any) => c.tag)
-                vanilla.series = categories.series.map((s: any) => s.tag)
-                vanilla.tags = categories.tags.map((t: any) => t.tag)
+                vanilla.artists = categories.artists.map((a) => a.tag)
+                vanilla.characters = categories.characters.map((c) => c.tag)
+                vanilla.series = categories.series.map((s) => s.tag)
+                vanilla.tags = categories.tags.map((t) => t.tag)
                 let vanillaImages = [] as string[]
                 let vanillaUpscaledImages = [] as string[]
                 for (let i = 0; i < vanilla.images.length; i++) {
@@ -1048,7 +1044,7 @@ const PostRoutes = (app: Express) => {
             if (postHistory[0]?.historyID === historyID) {
                 return void res.status(400).send("Bad historyID")
             } else {
-                const currentHistory = postHistory.find((history: any) => history.historyID === historyID)
+                const currentHistory = postHistory.find((history) => history.historyID === historyID)
                 if (!currentHistory) return void res.status(400).send("Bad historyID")
                 let r18 = functions.post.isR18(currentHistory.rating)
                 for (let i = 0; i < currentHistory.images?.length; i++) {
@@ -1153,8 +1149,8 @@ const PostRoutes = (app: Express) => {
                         await sql.post.updateUnverifiedImage(imageID, "width", width)
                         await sql.post.updateUnverifiedImage(imageID, "height", height)
                         await sql.post.updateUnverifiedImage(imageID, "size", newBuffer.length)
-                        if (hash != null) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
-                        if (pixelHash != null) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                        if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
                         if (newFile !== file) await serverFunctions.files.deleteUnverifiedFile(file)
                     }
                 }
@@ -1205,8 +1201,8 @@ const PostRoutes = (app: Express) => {
                         await sql.post.updateUnverifiedImage(imageID, "upscaledWidth", width)
                         await sql.post.updateUnverifiedImage(imageID, "upscaledHeight", height)
                         await sql.post.updateUnverifiedImage(imageID, "upscaledSize", newBuffer.length)
-                        if (hash != null) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
-                        if (pixelHash != null) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                        if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
                         if (newFile !== file) await serverFunctions.files.deleteUnverifiedFile(file)
                     }
                 }
@@ -1274,8 +1270,8 @@ const PostRoutes = (app: Express) => {
                     await sql.post.updateUnverifiedImage(imageID, "upscaledWidth", width)
                     await sql.post.updateUnverifiedImage(imageID, "upscaledHeight", height)
                     await sql.post.updateUnverifiedImage(imageID, "upscaledSize", newBuffer.length)
-                    if (hash != null) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
-                    if (pixelHash != null) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                    if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                    if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
                     if (outputFile !== newFile) await serverFunctions.files.deleteUnverifiedFile(newFile)
                     await sql.post.updateUnverifiedPost(post.postID, "hasUpscaled", true)
                     fs.unlinkSync(tempDest)
@@ -1587,10 +1583,10 @@ const PostRoutes = (app: Express) => {
                 const vanilla = structuredClone(post) as unknown as PostHistory & Omit<PostFull, "upscaledImages">
                 vanilla.date = vanilla.uploadDate
                 const categories = await serverFunctions.tags.tagCategories(vanilla.tags)
-                vanilla.artists = categories.artists.map((a: any) => a.tag)
-                vanilla.characters = categories.characters.map((c: any) => c.tag)
-                vanilla.series = categories.series.map((s: any) => s.tag)
-                vanilla.tags = categories.tags.map((t: any) => t.tag)
+                vanilla.artists = categories.artists.map((a) => a.tag)
+                vanilla.characters = categories.characters.map((c) => c.tag)
+                vanilla.series = categories.series.map((s) => s.tag)
+                vanilla.tags = categories.tags.map((t) => t.tag)
                 let vanillaImages = [] as string[]
                 let vanillaUpscaledImages = [] as string[]
                 for (let i = 0; i < vanilla.images.length; i++) {
@@ -1601,7 +1597,7 @@ const PostRoutes = (app: Express) => {
                     artists: vanilla.artists, characters: vanilla.characters, series: vanilla.series, tags: vanilla.tags,
                     addedTags: [], removedTags: [], tagGroups: JSON.stringify(vanilla.tagGroups),
                     addedTagGroups: [], removedTagGroups: [], imageChanged: false, reason}
-                if (!(await sql.history.postHistory(post.postID, 0, 1)).length) {
+                if (!await sql.history.postHistory(post.postID, 0, 1).then((rows) => rows.length)) {
                     await sql.history.insertPostHistory({...snapshot, post: vanilla, username: vanilla.uploader, changes: null,
                         imageSources: JSON.stringify(functions.post.imageSourceMap(post)), imageLinks: JSON.stringify(functions.post.imageLinkMap(post))})
                 }

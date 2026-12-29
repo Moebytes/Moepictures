@@ -435,7 +435,7 @@ export default class ShaderFunctions {
     }
 
     public static createBuffer = (gl: WebGLRenderingContext, data: Float32Array) => {
-        var buffer = gl.createBuffer()
+        let buffer = gl.createBuffer()
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
         return buffer

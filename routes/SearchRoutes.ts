@@ -254,10 +254,10 @@ const SearchRoutes = (app: Express) => {
                 if (req.session.captchaNeeded) artist.posts = functions.post.stripTags(artist.posts)
                 artist.posts = artist.posts.filter((p) => !p.deleted)
                 if (!permissions.isMod(req.session)) {
-                    artist.posts = artist.posts.filter((p: any) => !p?.hidden)
+                    artist.posts = artist.posts.filter((p) => !p?.hidden)
                 }
                 if (!req.session.showR18) {
-                    artist.posts = artist.posts.filter((p: any) => !functions.post.isR18(p?.rating))
+                    artist.posts = artist.posts.filter((p) => !functions.post.isR18(p?.rating))
                 }
                 for (let i = artist.posts.length - 1; i >= 0; i--) {
                     const post = artist.posts[i]
@@ -292,10 +292,10 @@ const SearchRoutes = (app: Express) => {
                 if (req.session.captchaNeeded) character.posts = functions.post.stripTags(character.posts)
                 character.posts = character.posts.filter((p) => !p.deleted)
                 if (!permissions.isMod(req.session)) {
-                    character.posts = character.posts.filter((p: any) => !p?.hidden)
+                    character.posts = character.posts.filter((p) => !p?.hidden)
                 }
                 if (!req.session.showR18) {
-                    character.posts = character.posts.filter((p: any) => !functions.post.isR18(p?.rating))
+                    character.posts = character.posts.filter((p) => !functions.post.isR18(p?.rating))
                 }
                 for (let i = character.posts.length - 1; i >= 0; i--) {
                     const post = character.posts[i]
@@ -330,10 +330,10 @@ const SearchRoutes = (app: Express) => {
                 if (req.session.captchaNeeded) series.posts = functions.post.stripTags(series.posts)
                 series.posts = series.posts.filter((p) => !p.deleted)
                 if (!permissions.isMod(req.session)) {
-                    series.posts = series.posts.filter((p: any) => !p?.hidden)
+                    series.posts = series.posts.filter((p) => !p?.hidden)
                 }
                 if (!req.session.showR18) {
-                    series.posts = series.posts.filter((p: any) => !functions.post.isR18(p?.rating))
+                    series.posts = series.posts.filter((p) => !functions.post.isR18(p?.rating))
                 }
                 for (let i = series.posts.length - 1; i >= 0; i--) {
                     const post = series.posts[i]
@@ -370,10 +370,10 @@ const SearchRoutes = (app: Express) => {
             result = result.map(serverFunctions.files.appendTagLinks)
             
             if (!permissions.isMod(req.session)) {
-                result = result.filter((tag: any) => !tag.hidden)
+                result = result.filter((tag) => !tag.hidden)
             }
             if (!req.session.showR18) {
-                result = result.filter((tag: any) => !tag.r18)
+                result = result.filter((tag) => !tag.r18)
             }
             serverFunctions.sendEncrypted(result, req, res)
         } catch (e) {
@@ -389,7 +389,7 @@ const SearchRoutes = (app: Express) => {
             if (!functions.validation.validCommentSort(sort)) return void res.status(400).send("Invalid sort")
             const search = query?.trim() ?? ""
             let parts = search.split(/ +/g)
-            let usernames = [] as any 
+            let usernames = [] as string[]
             let parsedSearch = ""
             for (let i = 0; i < parts.length; i++) {
                 if (parts[i].includes("comments:")) {
@@ -435,7 +435,7 @@ const SearchRoutes = (app: Express) => {
             if (!functions.validation.validCommentSort(sort)) return void res.status(400).send("Invalid sort")
             const search = query?.trim() ?? ""
             let parts = search.split(/ +/g)
-            let usernames = [] as any 
+            let usernames = [] as string[]
             let parsedSearch = ""
             for (let i = 0; i < parts.length; i++) {
                 if (parts[i].includes("notes:")) {
@@ -505,7 +505,7 @@ const SearchRoutes = (app: Express) => {
                 return group
             })
             if (!req.session.showR18) {
-                result = result.filter((g: any) => !functions.post.isR18(g.rating))
+                result = result.filter((g) => !functions.post.isR18(g.rating))
             }
             serverFunctions.sendEncrypted(result, req, res)
         } catch (e) {
@@ -521,7 +521,7 @@ const SearchRoutes = (app: Express) => {
             if (!functions.validation.validThreadSort(sort)) return void res.status(400).send("Invalid sort")
             const search = query?.trim() ?? ""
             let parts = search.split(/ +/g)
-            let usernames = [] as any 
+            let usernames = [] as string[]
             let parsedSearch = ""
             for (let i = 0; i < parts.length; i++) {
                 if (parts[i].includes("threads:")) {

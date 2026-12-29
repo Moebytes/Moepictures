@@ -97,7 +97,7 @@ export default class ServerHTTP {
         }
     }
 
-    public static followRedirect = async (input: string, method = "HEAD", headers: Record<string, string> = {}, proxyURL?: string) => {
+    public static followRedirect = async (input: string, method = "HEAD", headers: {[key: string]: string} = {}, proxyURL?: string) => {
         let current = await this.resolvePublicURL(input)
         for (let redirects = 0; redirects <= 5; redirects++) {
             const response = await this.sendPinned(current.url, current.addresses, method, headers, proxyURL)
@@ -125,7 +125,7 @@ export default class ServerHTTP {
         return this.proxyURL
     }
 
-    public static proxyFetch = async (link: string, headers: any = {}) => {
+    public static proxyFetch = async (link: string, headers: {[key: string]: string} = {}) => {
         try {
             const proxyURL = await this.getProxy()
             return await this.fetch(link, headers, proxyURL)
@@ -137,7 +137,7 @@ export default class ServerHTTP {
         }
     }
 
-    public static fetch = async (link: string, headers: any = {}, proxyURL?: string) => {
+    public static fetch = async (link: string, headers: {[key: string]: string} = {}, proxyURL?: string) => {
         if (link.includes("danbooru")) headers["user-agent"] = `user #${process.env.DANBOORU_USER}`
         return this.followRedirect(link, "GET", headers, proxyURL)
     }

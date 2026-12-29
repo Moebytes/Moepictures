@@ -10,49 +10,49 @@ import functions from "../functions/Functions"
 import {DeletedPost, PostSearch, PostFull, UnverifiedPost, TagCategorySearch, TagSearch, GroupSearch, ServerSession, PostRating} from "../types/Types"
 
 export default class SQLSearch {
-    public static tagOperators = (tags: string[] = [], i = 1, column = '"tag map tags".tags', pageFirst = false) => {
-        let ANDtags = [] as string[]
-        let ORtags = [] as string[]
-        let NOTtags = [] as string[]
-        let NOTORtags = [] as string[]
-        let STARtags = [] as string[]
+    public static tagOperators = (tags: string[] = [], i = 1, column = "\"tag map tags\".tags", pageFirst = false) => {
+        let andTags = [] as string[]
+        let orTags = [] as string[]
+        let notTags = [] as string[]
+        let notOrTags = [] as string[]
+        let starTags = [] as string[]
         tags?.forEach((tag) => {
             if (tag.startsWith("+-")) {
-                NOTORtags.push(tag.replace("+-", ""))
+                notOrTags.push(tag.replace("+-", ""))
             } else if (tag.startsWith("+")) {
-                ORtags.push(tag.replace("+", ""))
+                orTags.push(tag.replace("+", ""))
             } else if (tag.startsWith("-")) {
-                NOTtags.push(tag.replace("-", ""))
+                notTags.push(tag.replace("-", ""))
             } else if (tag.startsWith("*")) {
-                STARtags.push(tag.replace("*", ""))
+                starTags.push(tag.replace("*", ""))
             } else {
-                ANDtags.push(tag)
+                andTags.push(tag)
             }
         })
         let values = [] as (string | string[] | number | null)[]
         let tagQueryArray = [] as string[]
-        if (ANDtags.length) {
-            values.push(ANDtags)
+        if (andTags.length) {
+            values.push(andTags)
             tagQueryArray.push(`${column} @> $${i}`)
             i++
         }
-        if (ORtags.length) {
-            values.push(ORtags)
+        if (orTags.length) {
+            values.push(orTags)
             tagQueryArray.push(`${column} && $${i}`)
             i++
         }
-        if (NOTtags.length) {
-            values.push(NOTtags)
+        if (notTags.length) {
+            values.push(notTags)
             tagQueryArray.push(`NOT ${column} @> $${i}`)
             i++
         }
-        if (NOTORtags.length) {
-            values.push(NOTORtags)
+        if (notOrTags.length) {
+            values.push(notOrTags)
             tagQueryArray.push(`NOT ${column} && $${i}`)
             i++
         }
-        if (STARtags.length) {
-            for (const starTag of STARtags) {
+        if (starTags.length) {
+            for (const starTag of starTags) {
                 values.push(starTag)
                 tagQueryArray.push(pageFirst ?
                     `${column} && ARRAY(SELECT tags.tag FROM tags WHERE tags.tag ~* $${i})` :
@@ -135,7 +135,7 @@ export default class SQLSearch {
         if (sort === "private") sortQuery = `ORDER BY posts.private DESC NULLS LAST`
         if (sort === "reverse private") sortQuery = `ORDER BY posts.private ASC NULLS LAST`
         let childQuery = showChildren ? "" : `posts."parentID" IS NULL`
-        const tagFilter = SQLSearch.tagOperators(tags, i, '"tag map tags".tags', pageFirst)
+        const tagFilter = SQLSearch.tagOperators(tags, i, "\"tag map tags\".tags", pageFirst)
         let {values} = tagFilter
         i = tagFilter.i
         let searchValue = i

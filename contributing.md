@@ -185,3 +185,26 @@ x.map(test => test.name)
 // ✓ Good
 x.map((test) => test.name)
 ```
+
+**17. Handling JSX arrays** \
+In `generateJSX` functions that return JSX arrays, use a loop and `push()` to add elements.
+
+```tsx
+const generateJSX = () => {
+    let jsx = [] as React.ReactElement[]
+    for (const item of items) {
+        jsx.push(<Item item={item}/>)
+    }
+    return jsx
+}
+```
+
+**18. Don't wrap parantheses on await** \
+Use `.then()` instead of wrapping parantheses on `await` to get an awaited property. 
+
+```ts
+// x Bad
+let x = (await a.runAsync(b)).c
+// ✓ Good
+let x = await a.runAsync(b).then((item) => item.c)
+```

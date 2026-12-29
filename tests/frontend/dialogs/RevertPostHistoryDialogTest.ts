@@ -15,7 +15,7 @@ test("RevertPostHistoryDialog: restores archived image bytes", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     await admin.post("post/upload", await upload(admin))
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     const replacement = await sharp(png).negate().png().toBuffer()
     await admin.put("post/edit", {...await upload(admin, replacement), postID, source: {title: "Summer"}})
     const page = await open(t, admin, `/post/history/${postID}/summer`)

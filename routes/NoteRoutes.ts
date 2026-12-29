@@ -305,13 +305,7 @@ const NoteRoutes = (app: Express) => {
             const notes = await sql.note.unverifiedNotes(postID, order)
             let {addedEntries, removedEntries} = functions.compare.parseNoteChanges(notes, data)
 
-            let originalID = "" as any
-            for (const note of notes) {
-                if (note.originalID) {
-                    originalID = note.originalID
-                    break
-                }
-            }
+            const originalID = notes.find((note) => note.originalID)?.originalID || ""
 
             await insertNotes(notes, data, {unverified: true, postID, order, originalID, addedEntries, 
             removedEntries, reason, username: req.session.username})

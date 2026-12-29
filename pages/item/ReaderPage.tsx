@@ -269,25 +269,25 @@ const ReaderPage: React.FunctionComponent = () => {
         const scrollElement = document.querySelector(".reader-renderer")
         const scrollHandler = () => {
             if (readerThumbnails && readerHorizontal) {
-                document.querySelectorAll(".reader-thumbnail-container").forEach((e: any) => {
+                document.querySelectorAll<HTMLElement>(".reader-thumbnail-container").forEach((e) => {
                     e.style.left = `${scrollElement?.scrollLeft || 0}px`
                 })
             } else {
-                document.querySelectorAll(".reader-thumbnail-container").forEach((e: any) => {
+                document.querySelectorAll<HTMLElement>(".reader-thumbnail-container").forEach((e) => {
                     e.style.left = `0px`
                 })
             }
         }
         if (readerThumbnails && readerHorizontal) {
-            document.querySelectorAll(".reader-image-container").forEach((e: any) => {
+            document.querySelectorAll<HTMLElement>(".reader-image-container").forEach((e) => {
                 e.style.marginTop = `300px`
             })
         } else if (readerHorizontal) {
-            document.querySelectorAll(".reader-image-container").forEach((e: any) => {
+            document.querySelectorAll<HTMLElement>(".reader-image-container").forEach((e) => {
                 e.style.marginTop = `150px`
             })
         } else {
-            document.querySelectorAll(".reader-image-container").forEach((e: any) => {
+            document.querySelectorAll<HTMLElement>(".reader-image-container").forEach((e) => {
                 e.style.marginTop = `0px`
             })
         }
@@ -301,7 +301,7 @@ const ReaderPage: React.FunctionComponent = () => {
     useEffect(() => {
         const value = readerHorizontal ? document.querySelector(".reader-thumbnail")?.clientWidth : document.querySelector(".reader-thumbnail")?.clientHeight 
         if (!value) return
-        document.querySelectorAll(".reader-thumbnail-container").forEach((e: any) => {
+        document.querySelectorAll<HTMLElement>(".reader-thumbnail-container").forEach((e) => {
             if (readerHorizontal) {
                 if (readerPage > 6 && readerPage < images.length - 6) {
                     e.scrollLeft = -(Math.round(((readerPage - 1) * (value + 13))) - ((value + 13) * 5))

@@ -17,7 +17,7 @@ export const publish = async (t: Context, multiple = false) => {
     const body = await upload(admin)
     if (multiple) body.imageChunks.push(...(await upload(admin, second)).imageChunks)
     await admin.post("post/upload", body)
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     return {admin, postID}
 }
 
@@ -42,6 +42,6 @@ export const queue = async (t: Context) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const alice = await client("alice")
     await alice.post("post/upload/unverified", await upload(alice))
-    const {postID} = await one('SELECT "postID" FROM "unverified posts"')
+    const {postID} = await one("SELECT \"postID\" FROM \"unverified posts\"")
     return {alice, postID}
 }

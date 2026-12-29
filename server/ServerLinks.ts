@@ -13,6 +13,19 @@ import serverFunctions from "./ServerFunctions"
 import {PostRating} from "../types/Types"
 import path from "path"
 
+interface DanbooruPost {
+    rating: string
+    tag_string_general: string
+    tag_string_artist: string
+    tag_string_character: string
+    tag_string_copyright: string
+}
+
+interface GelbooruPost {
+    rating: string
+    tags: string
+}
+
 export default class ServerLinks {
     public static revDanbooru = async (bytes: number[]) => {
         const oldBuffer = Buffer.from(bytes)
@@ -43,10 +56,10 @@ export default class ServerLinks {
         let mirrors = [] as string[]
         const $ = cheerio.load(html)
 
-        let promises = [] as Promise<any>[]
+        let promises = [] as Promise<void>[]
         const appendExtraLinks = async (link: string) => {
             try {
-                const post = await serverFunctions.http.fetch(`${link}.json`).then((r) => r.json()) as any
+                const post = await serverFunctions.http.fetch(`${link}.json`).then((r) => r.json()) as {media_asset: {id: number}}
                 const mediaId = post.media_asset.id
                 const html = await serverFunctions.http.fetch(`https://danbooru.donmai.us/media_assets/${mediaId}`).then((r) => r.text())
                 const links = html.match(/(?<=Source<\/th>\s*<td class="break-all"><a [^>]*href=").*?(?=")/gm) || []
@@ -113,7 +126,7 @@ export default class ServerLinks {
         let danbooruLink = booruLinks.find((link) => link.includes("danbooru.donmai.us"))
         if (danbooruLink) {
             try {
-            const json = await serverFunctions.http.fetch(`${danbooruLink}.json`).then((r) => r.json()) as any
+            const json = await serverFunctions.http.fetch(`${danbooruLink}.json`).then((r) => r.json()) as DanbooruPost
             if (json.rating === "q") rating = functions.highestRating(rating, functions.r17())
             if (json.rating === "e") rating = functions.highestRating(rating, functions.r18())
             tagData.tags = json.tag_string_general
@@ -129,7 +142,7 @@ export default class ServerLinks {
         if (!Object.keys(tagData).length && gelbooruLink) {
             let id = gelbooruLink.match(/\d+/g)?.[0]
             let url = `https://gelbooru.com/index.php?page=dapi&s=post&q=index&id=${id}&json=1${process.env.GELBOORU_API_KEY}`
-            const json = await serverFunctions.http.fetch(url).then((r) => r.json()) as any
+            const json = await serverFunctions.http.fetch(url).then((r) => r.json()) as {post: GelbooruPost[]}
             let post = json.post[0]
             if (post) {
                 if (post.rating === "questionable") rating = functions.highestRating(rating, functions.r17())
@@ -145,7 +158,7 @@ export default class ServerLinks {
         if (!Object.keys(tagData).length && safebooruLink) {
             let id = safebooruLink.match(/\d+/g)?.[0]
             let url = `https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&id=${id}`
-            const json = await serverFunctions.http.fetch(url).then((r) => r.json()) as any
+            const json = await serverFunctions.http.fetch(url).then((r) => r.json()) as GelbooruPost[]
             let post = json[0]
             if (post) {
                 if (post.rating === "questionable") rating = functions.highestRating(rating, functions.r17())

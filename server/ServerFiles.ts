@@ -76,7 +76,7 @@ export default class ServerFiles {
             for (let i = 0; i < 10; i++) {
                 let testKey = `${prefix}/${i}/${fileName}`
                 try {
-                    let body = undefined as Buffer | Uint8Array | undefined
+                    let body: Uint8Array | undefined
                     if (publicBucket) {
                         body = await axios.get(functions.util.appendURLParams(`${publicBucket}/${encodeURIComponent(testKey)}`, 
                         {hash: pixelHash}), {responseType: "arraybuffer"}).then((r) => r.data)
@@ -113,7 +113,7 @@ export default class ServerFiles {
                 originalKey = originalKey.replace("upscaled/", "original/")
                 upscaledKey = upscaledKey.replace("original/", "upscaled/").replace("history-upscaled", "history")
             }
-            let body = undefined as Buffer | Uint8Array | undefined
+            let body: Uint8Array | undefined
             let key = upscaled ? upscaledKey : originalKey
 
             if (publicBucket && !file.startsWith("source file/")) {
@@ -127,7 +127,7 @@ export default class ServerFiles {
         }
     }
 
-    public static uploadFile = async (file: string, content: any, r18: boolean) => {
+    public static uploadFile = async (file: string, content: string | Uint8Array, r18: boolean) => {
         if (functions.config.useLocalFiles()) {
             let folder = r18 ? localR18 : local
             const dir = path.dirname(`${folder}/${file}`)
@@ -329,7 +329,7 @@ export default class ServerFiles {
             let upscaledFile = `${file.split("/")[0].replace("-upscaled", "")}-upscaled/${file.split("/").slice(1).join("/")}`
             let upscaledKey = `${decodeURIComponent(upscaledFile)}`
 
-            let body = undefined as Buffer | Uint8Array | undefined
+            let body: Uint8Array | undefined
             let key = upscaled ? upscaledKey : originalKey
             if (publicBucket) {
                 body = await axios.get(functions.util.appendURLParams(`${publicBucket}/${encodeURIComponent(key)}`, {hash: pixelHash}), 
@@ -342,7 +342,7 @@ export default class ServerFiles {
         }
     }
 
-    public static uploadUnverifiedFile = async (file: string, content: any) => {
+    public static uploadUnverifiedFile = async (file: string, content: string | Uint8Array) => {
         if (functions.config.useLocalFiles()) {
             const dir = path.dirname(`${localUnverified}/${file}`)
             if (!fs.existsSync(dir)) fs.mkdirSync(dir, {recursive: true})

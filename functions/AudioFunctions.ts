@@ -43,7 +43,7 @@ export default class AudioFunctions {
     }
 
     public static semitonesToScale = (semitones: number) => {
-        var scaleFactor = Math.pow(2, semitones / 12)
+        let scaleFactor = Math.pow(2, semitones / 12)
         scaleFactor = Math.max(0.25, scaleFactor)
         scaleFactor = Math.min(4, scaleFactor)
         return scaleFactor

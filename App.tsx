@@ -82,7 +82,7 @@ import LocalStorage from "./LocalStorage"
 import DragScroll from "./components/site/DragScroll"
 import "./index.less"
 
-let destroy2FATimeout = null as any
+let destroy2FATimeout: ReturnType<typeof setTimeout> | undefined
 
 const App: React.FunctionComponent = (props) => {
     const [loaded, setLoaded] = useState(false)
@@ -178,7 +178,7 @@ const App: React.FunctionComponent = (props) => {
     useEffect(() => {
         if (!session.username) return
         let events = new EventSource("/api/notifications", {withCredentials: true})
-        events.onmessage = (event: any) => {
+        events.onmessage = (event) => {
             if (event.data === "new message!") setHasNotification(true)
             if (event.data === "email verified") setSessionFlag(true)
         }
@@ -252,7 +252,7 @@ const App: React.FunctionComponent = (props) => {
             setActiveDropdown("none")
             return setHideSortbar(true)
         }
-        const handleMouseMove = (event: any) => {
+        const handleMouseMove = (event: MouseEvent) => {
             if (filterDropActive || selectionMode) {
                 setMobileScrolling(false)
                 return setHideSortbar(false)

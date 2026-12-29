@@ -213,9 +213,9 @@ export default class SQLGroup {
     }
 
     /** Bulk insert group mappings. */
-    public static bulkInsertGroupMappings = async (groupID: string, posts: any[]) => {
+    public static bulkInsertGroupMappings = async (groupID: string, posts: {postID: string, order: number}[]) => {
         if (!posts.length) return
-        let rawValues = [] as string[]
+        let rawValues = [] as (string | number)[]
         let valueArray = [] as string[] 
         let i = 1 
         for (let j = 0; j < posts.length; j++) {
@@ -234,19 +234,10 @@ export default class SQLGroup {
     }
 
     /** Bulk delete group mappings. */
-    public static bulkDeleteGroupMappings = async (groupID: string, posts: any[]) => {
+    public static bulkDeleteGroupMappings = async (groupID: string, posts: {postID: string}[]) => {
         if (!posts.length) return
-        let valueArray = [] as string[]
-        let rawValues = [groupID] as string[]
-        let i = 2
-        
-        for (let j = 0; j < posts.length; j++) {
-            valueArray.push(`$${i}`) 
-            rawValues.push(posts[j].postID)
-            i++
-        }
-        
-        let valueQuery = valueArray.join(", ")
+        const rawValues = [groupID, ...posts.map((post) => post.postID)]
+        const valueQuery = posts.map((post, i) => `$${i + 2}`).join(", ")
         const query: QueryConfig = {
             text: /*sql*/`DELETE FROM "group map" WHERE "groupID" = $1 AND "postID" IN (${valueQuery})`,
             values: [...rawValues]

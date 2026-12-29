@@ -33,14 +33,14 @@ export default class TagFunctions {
         const uniqueTagArray = Array.from(uniqueTags)
         let result = await functions.cache.sortedTagCounts(uniqueTagArray.slice(0, 300), session, setSessionFlag)
         for (let i = 0; i < uniqueTagArray.length; i++) {
-            const found = result.find((r: any) => r.tag === uniqueTagArray[i])
+            const found = result.find((r) => r.tag === uniqueTagArray[i])
             if (!found) result.push({tag: uniqueTagArray[i], count: "0", type: "tag", 
                 image: "", imageHash: "", hidden: false, r18: false, social: "", twitter: "",
                 website: "", fandom: "", wikipedia: ""})
         }
-        let artistTags = result.filter((t: any) => t.type === "artist")
-        let characterTags = result.filter((t: any) => t.type === "character")
-        let seriesTags = result.filter((t: any) => t.type === "series")
+        let artistTags = result.filter((t) => t.type === "artist")
+        let characterTags = result.filter((t) => t.type === "character")
+        let seriesTags = result.filter((t) => t.type === "series")
         return isBanner ? [...artistTags, ...seriesTags, ...characterTags] : result
     }
 

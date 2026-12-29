@@ -88,9 +88,9 @@ export const revert = async (page: Page, endpoint: string) => {
 export const accountForm = async (t: Context, path: string, username?: string) => {
     const guest = await client(username)
     const page = await open(t, guest, path)
-    await page.locator('.sitepage-row img[src*="%3Csvg"]').waitFor()
+    await page.locator(".sitepage-row img[src*=\"%3Csvg\"]").waitFor()
     const id = decodeURIComponent(guest.cookie().split("=")[1]).slice(2).split(".")[0]
-    const {session} = await one('SELECT session FROM sessions WHERE "sessionID" = $1', id)
+    const {session} = await one("SELECT session FROM sessions WHERE \"sessionID\" = $1", id)
     assert.ok(session.captchaAnswer, "The displayed captcha must be stored in the same browser session")
     return {page, guest, captcha: session.captchaAnswer}
 }
@@ -102,7 +102,7 @@ export const message = async () => {
     return {alice, bob, messageID}
 }
 
-export const search = async (t: Context, route: string, expected: Record<string, string>) => {
+export const search = async (t: Context, route: string, expected: {[key: string]: string}) => {
     await open(t, await client("diana"), "/" + route + "?query=rose%20%26%20lily&page=13", "search/" + route, (request) => {
         const params = new URL(request.url()).searchParams
         assert.equal(params.get("query"), "rose & lily")

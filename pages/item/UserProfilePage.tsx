@@ -31,8 +31,8 @@ import MiniTextBox, {MiniTextBoxRef} from "../../ui/MiniTextBox"
 import {EditCounts, CommentSearch, Favgroup, PostSearch, UnverifiedPost, TagCount, ForumPostSearch} from "../../types/Types"
 import "./styles/userpage.less"
 
-let intervalTimer = null as any
-let blacklistTimer = null as any
+let intervalTimer: ReturnType<typeof setTimeout> | undefined
+let blacklistTimer: ReturnType<typeof setTimeout> | undefined
 let limit = 25
 
 const UserProfilePage: React.FunctionComponent = () => {

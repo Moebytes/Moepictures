@@ -59,11 +59,11 @@ export default class DOMFunctions {
         })
     }
 
-    public static clearSelection() {
+    public static clearSelection = () => {
         window.getSelection()?.removeAllRanges()
     }
 
-    public static calcDistance(elementOne: HTMLElement, elementTwo: HTMLElement) {
+    public static calcDistance = (elementOne: HTMLElement, elementTwo: HTMLElement) => {
         let distance = 0
         
         const x1 = elementOne.offsetTop

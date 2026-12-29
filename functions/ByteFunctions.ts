@@ -20,13 +20,13 @@ export default class ByteFunctions {
     }
 
     public static binaryToHex = (bin: string) => {
-        return bin.match(/.{4}/g)?.reduce(function(acc, i) {
+        return bin.match(/.{4}/g)?.reduce((acc, i) => {
             return acc + parseInt(i, 2).toString(16).toUpperCase()
         }, "") || ""
     }
 
     public static hexToBinary = (hex: string) => {
-        return hex.split("").reduce(function(acc, i) {
+        return hex.split("").reduce((acc, i) => {
             return acc + ("000" + parseInt(i, 16).toString(2)).substr(-4, 4)
         }, "")
     }
@@ -129,10 +129,7 @@ export default class ByteFunctions {
             for (const [_, chunks] of fileMap) {
                 chunks.sort((a, b) => a.index - b.index)
 
-                let size = 0
-                for (const chunk of chunks) {
-                    size += chunk.bytes!.length
-                }
+                const size = chunks.reduce((total, chunk) => total + chunk.bytes!.length, 0)
 
                 const bytes = new Uint8Array(size)
 

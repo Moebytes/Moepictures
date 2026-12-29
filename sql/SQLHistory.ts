@@ -14,7 +14,7 @@ export default class SQLHistory {
     public static insertTagHistory = async (options: {username: string, tag: string, key: string, type: string, image: string | null, 
         imageHash: string | null, description: string, aliases: string[], implications: string[], pixivTags: string[], danbooruTag: string | null, 
         website: string | null, social: string | null, twitter: string | null, fandom: string | null, wikipedia: string | null, r18: boolean | null, 
-        featuredPost: string | undefined | null, imageChanged: boolean, changes: any, reason?: string | null}) => {
+        featuredPost: string | undefined | null, imageChanged: boolean, changes: unknown, reason?: string | null}) => {
         const {username, tag, key, type, image, imageHash, description, aliases, implications, pixivTags, danbooruTag, website, social, 
         twitter, fandom, wikipedia, r18, featuredPost, imageChanged, changes, reason} = options
         const now = new Date().toISOString()
@@ -461,8 +461,8 @@ export default class SQLHistory {
     }
 
     /** Insert note history */
-    public static insertNoteHistory = async (options: {postID: string, order: number, updater: string, notes: any, styleChanged: boolean,
-        addedEntries: any, removedEntries: any, reason?: string | null}) => {
+    public static insertNoteHistory = async (options: {postID: string, order: number, updater: string, notes: string, styleChanged: boolean,
+        addedEntries: string[], removedEntries: string[], reason?: string | null}) => {
         const {postID, order, updater, notes, styleChanged, addedEntries, removedEntries, reason} = options
         const now = new Date().toISOString()
         const query: QueryArrayConfig = {
@@ -662,8 +662,8 @@ export default class SQLHistory {
 
     /** Insert group history */
     public static insertGroupHistory = async (options: {username: string, groupID: string, slug: string, name: string, date: string, 
-        rating: string, description: string, posts: any, addedPosts: string[], removedPosts: string[], orderChanged: boolean, 
-        changes: any, reason?: string | null}) => {
+        rating: string, description: string, posts: string, addedPosts: string[], removedPosts: string[], orderChanged: boolean,
+        changes: unknown, reason?: string | null}) => {
         const {username, groupID, slug, name, date, rating, description, posts, addedPosts, removedPosts, orderChanged, changes, 
         reason} = options
         const query: QueryArrayConfig = {

@@ -15,9 +15,9 @@ import MusicNoteIcon from "../../assets/svg/music-note.svg"
 import {PostSearch, GIFFrame} from "../../types/Types"
 import "./styles/gridimage.less"
 
-let tooltipTimer = null as any
+let tooltipTimer: ReturnType<typeof setTimeout> | undefined
 let timerTimeout = 300
-let clickTimer = null as any
+let clickTimer: ReturnType<typeof setTimeout> | undefined
 
 interface Props {
     id: string
@@ -411,7 +411,7 @@ const withGridWrapper = (WrappedComponent: React.ForwardRefExoticComponent<GridW
     
         const mouseUp = async (event: React.MouseEvent<HTMLElement>) => {
             if (location.pathname === "/" || location.pathname === "/posts") setScrollY(window.scrollY)
-            if (event.metaKey || event.ctrlKey || event.button == 1 || event.button == 2) return
+            if (event.metaKey || event.ctrlKey || event.button === 1 || event.button === 2) return
             if (selectionMode) {
                 const isSelected = !selected
                 if (isSelected) {

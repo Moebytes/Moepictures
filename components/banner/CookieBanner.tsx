@@ -11,7 +11,7 @@ import functions from "../../functions/Functions"
 import CookieIcon from "../../assets/svg/cookie.svg"
 import "./styles/cookiebanner.less"
 
-let cookieTimer = null as any
+let cookieTimer: ReturnType<typeof setTimeout> | undefined
 
 const CookieBanner: React.FunctionComponent = (props) => {
     const {i18n, siteHue, siteSaturation, siteLightness} = useThemeSelector()

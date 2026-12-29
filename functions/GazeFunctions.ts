@@ -19,7 +19,7 @@ interface GazeSyncState {
 export default class GazeFunctions {
     private static syncInterval = 5 * 60 * 1000
 
-    private static readSyncState = async (key: string): Promise<GazeSyncState> => {
+    private static readSyncState = async (key: string) => {
         const stored = await localforage.getItem<GazeSyncState>(key)
         return Array.isArray(stored?.pending) ? stored : {history: [], pending: [], lastSync: 0}
     }

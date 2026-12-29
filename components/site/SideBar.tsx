@@ -90,8 +90,8 @@ interface Props {
     order?: number
 }
 
-let interval = null as any
-let tagTooltipTimer = null as any
+let interval: number | undefined
+let tagTooltipTimer: ReturnType<typeof setTimeout> | undefined
 let maxHeight1 = 547
 let maxHeight2 = 625
 let maxHeight3 = 672

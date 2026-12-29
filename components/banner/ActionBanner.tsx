@@ -9,7 +9,7 @@ import {useLayoutSelector, useActiveSelector, useActiveActions, useThemeSelector
 import functions from "../../functions/Functions"
 import "./styles/actionbanner.less"
 
-let timeout = null as any
+let timeout: ReturnType<typeof setTimeout> | undefined
 
 const ActionBanner: React.FunctionComponent = (props) => {
     const {i18n} = useThemeSelector()
@@ -114,7 +114,7 @@ const ActionBanner: React.FunctionComponent = (props) => {
             clearTimeout(timeout)
             timeout = setTimeout(() => {
                 setActionBanner(null)
-                timeout = null
+                timeout = undefined
             }, getDuration())
         }
     }

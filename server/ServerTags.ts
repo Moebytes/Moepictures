@@ -7,15 +7,11 @@
 import sql from "../sql/SQLQuery"
 import fs from "fs"
 import path from "path"
-import util from "util"
-import child_process from "child_process"
 import sharp from "sharp"
 import functions from "../functions/Functions"
 import serverFunctions from "./ServerFunctions"
 import {UploadImage, PostRating, UploadTag, MiniTag, PostTagged, Tag, WDTaggerResponse, 
 PostType, PostStyle, BulkTag, MiniTagGroup, CharSplitEntry, CharSplitNote} from "../types/Types"
-
-const exec = util.promisify(child_process.exec)
 
 export default class ServerTags {
     public static tagCategories = async (tags: string[] | undefined, filterMeta?: boolean) => {
@@ -26,7 +22,7 @@ export default class ServerTags {
         let series = [] as MiniTag[] 
         let newTags = [] as MiniTag[] 
         for (let i = 0; i < tags.length; i++) {
-            const index = result.findIndex((r: any) => tags[i] === r.tag)
+            const index = result.findIndex((r) => tags[i] === r.tag)
             const obj = {} as MiniTag 
             obj.tag = tags[i]
             obj.type = result[index].type
@@ -60,7 +56,7 @@ export default class ServerTags {
         let series = [] as MiniTag[] 
         let newTags = [] as MiniTag[]
         for (let i = 0; i < tags.length; i++) {
-            const index = result.findIndex((r: any) => tags[i] === r.tag)
+            const index = result.findIndex((r) => tags[i] === r.tag)
             const obj = {} as MiniTag 
             obj.tag = tags[i]
             obj.type = result[index].type
@@ -111,7 +107,7 @@ export default class ServerTags {
             let tagMap = posts[i].tags
             for (let i = 0; i < tagMap.length; i++) {
                 const implications = await sql.tag.implications(tagMap[i])
-                if (implications?.[0]) tagMap.push(...implications.map(((i: any) => i.implication)))
+                if (implications?.[0]) tagMap.push(...implications.map((i) => i.implication))
             }
             tagMap = functions.util.removeDuplicates(tagMap)
             //await sql.tag.purgeTagMap(postID)
@@ -137,8 +133,8 @@ export default class ServerTags {
         const scriptPath = path.join(__dirname, "../../assets/python/wdtagger.py")
         const wdTaggerPath = path.join(__dirname, "../../assets/python/wdtagger")
         let command = `python3 "${scriptPath}" -i "${imagePath}" -m "${wdTaggerPath}"`
-        const str = await exec(command).then((s: any) => s.stdout).catch((e: any) => e.stderr)
-        const json = JSON.parse(str.match(/{.*?}/gm)?.[0]) as WDTaggerResponse
+        const str = await serverFunctions.util.scriptOutput(command)
+        const json = JSON.parse(str.match(/{.*?}/gm)![0]) as WDTaggerResponse
 
         fs.unlinkSync(imagePath)
         return json
@@ -151,10 +147,10 @@ export default class ServerTags {
         const scriptPath = path.join(__dirname, "../../assets/python/imagerater.py")
         const modelPath = path.join(__dirname, "../../assets/python/imagerater")
         let command = `python3 "${scriptPath}" -i "${imagePath}" -m "${modelPath}"`
-        const str = await exec(command).then((s: any) => s.stdout).catch((e: any) => e.stderr)
+        const str = await serverFunctions.util.scriptOutput(command)
         
         fs.unlinkSync(imagePath)
-        return str.trim()
+        return str.trim() as PostRating
     }
 
     public static tagLookup = async (current: UploadImage, type: PostType, rating: PostRating, style: PostStyle, hasUpscaled?: boolean) => {
@@ -519,7 +515,7 @@ export default class ServerTags {
 
         const appendTags = drawingTools
             .map((tool) => toolMap[String(tool).toLowerCase()])
-            .filter((tag): tag is string => tag !== undefined)
+            .filter((tag) => tag !== undefined)
 
         return functions.util.removeDuplicates([...tags, ...appendTags])
     }

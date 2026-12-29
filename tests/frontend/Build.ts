@@ -15,7 +15,7 @@ export const buildClient = async (root: string) => {
         plugins: [pluginReact(), pluginLess(), pluginNodePolyfill()],
         source: {entry: {index: "./tests/frontend/Client.tsx"}},
         resolve: {alias: {"../structures/Decryption$": resolve("structures/Decryption.example.ts")}},
-        tools: {rspack(config) {
+        tools: {rspack: (config) => {
             config.module!.rules!.push({test: /\.svg$/, type: "javascript/auto", use: ["@svgr/webpack"]})
         }},
         logLevel: "error",

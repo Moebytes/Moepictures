@@ -14,8 +14,6 @@ import rateLimit from "express-rate-limit"
 import fs from "fs"
 import phash from "sharp-phash"
 import svgCaptcha from "svg-captcha"
-import child_process from "child_process"
-import util from "util"
 import sql from "../sql/SQLQuery"
 import dotline from "../assets/fonts/Dotline.ttf"
 import enLocale from "../assets/locales/en.json"
@@ -26,8 +24,6 @@ svgCaptcha.loadFont(path.join(__dirname, dotline))
 
 let activeImageProxies = 0
 let processingQueue = new Set<string>()
-
-const exec = util.promisify(child_process.exec)
 
 const miscLimiter = rateLimit({
 	windowMs: 60 * 1000,
@@ -215,8 +211,8 @@ const MiscRoutes = (app: Express) => {
 
             const scriptPath = path.join(__dirname, "../../assets/python/ocr.py")
             let command = `python3 "${scriptPath}" -i "${imagePath}"`
-            const str = await exec(command).then((s: any) => s.stdout).catch((e: any) => e.stderr)
-            const json = JSON.parse(str.match(/(?<=>>>JSON<<<)([\s\S]*?)(?=>>>ENDJSON<<<)/gm)?.[0]) as OCRResponse[]
+            const str = await serverFunctions.util.scriptOutput(command)
+            const json = JSON.parse(str.match(/(?<=>>>JSON<<<)([\s\S]*?)(?=>>>ENDJSON<<<)/gm)![0]) as OCRResponse[]
             
             fs.unlinkSync(imagePath)
             processingQueue.delete(req.session.username)
@@ -242,8 +238,8 @@ const MiscRoutes = (app: Express) => {
 
             const scriptPath = path.join(__dirname, "../../assets/python/charactersplit.py")
             let command = `python3.11 "${scriptPath}" -i "${imagePath}"`
-            const str = await exec(command).then((s: any) => s.stdout).catch((e: any) => e.stderr)
-            const json = JSON.parse(str.match(/(?<=>>>JSON<<<)([\s\S]*?)(?=>>>ENDJSON<<<)/gm)?.[0]) as CharSplitEntry[]
+            const str = await serverFunctions.util.scriptOutput(command)
+            const json = JSON.parse(str.match(/(?<=>>>JSON<<<)([\s\S]*?)(?=>>>ENDJSON<<<)/gm)![0]) as CharSplitEntry[]
 
             const tagCategories = await serverFunctions.tags.tagCategories(post.tags, true)
             const tags = tagCategories.tags.map((t) => t.tag)
@@ -276,7 +272,7 @@ const MiscRoutes = (app: Express) => {
             const scriptPath = path.join(__dirname, "../../assets/python/segmentator.py")
             const modelPath = path.join(__dirname, "../../assets/python/segmentator/anime-segmentation.ckpt")
             let command = `python3 "${scriptPath}" -i "${imagePath}" -o "${outPath}" -m "${modelPath}"`
-            const str = await exec(command).then((s: any) => s.stdout).catch((e: any) => e.stderr)
+            const str = await serverFunctions.util.scriptOutput(command)
             console.log(str)
             const outputBuffer = fs.readFileSync(outPath)
             
@@ -307,7 +303,7 @@ const MiscRoutes = (app: Express) => {
             const scriptPath = path.join(__dirname, "../../assets/python/sketchextractor.py")
             const modelPath = path.join(__dirname, "../../assets/python/sketchextractor/anime2sketch.pth")
             let command = `python3 "${scriptPath}" -i "${imagePath}" -o "${outPath}" -m "${modelPath}"`
-            const str = await exec(command).then((s: any) => s.stdout).catch((e: any) => e.stderr)
+            const str = await serverFunctions.util.scriptOutput(command)
             console.log(str)
 
             if (req.session.upscaledImages) {

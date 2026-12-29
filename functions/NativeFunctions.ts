@@ -8,24 +8,22 @@ import functions from "./Functions"
 import {Session} from "../types/Types"
 
 export default class NativeFunctions {
-    public static permutations(query: string) {
-        const sliced = query.split(/ +/g)
-        
-        function* iterRecur(sliced: string[]) {
-            if (sliced.length == 1) return yield sliced
-            for (const result of iterRecur(sliced.slice(1))) {
-                yield [sliced[0] + "-" + result[0], ...result.slice(1)]
-                yield [sliced[0], ...result]
-            }
-        }
-        return [...iterRecur(sliced)]
+    public static permutations = (query: string) => {
+        const words = query.split(/ +/g)
+        return words.reduceRight<string[][]>((results, word) => {
+            if (!results.length) return [[word]]
+            return results.flatMap((result) => [
+                [word + "-" + result[0], ...result.slice(1)],
+                [word, ...result]
+            ])
+        }, [])
     }
 
     public static indexOfMax = (arr: number[]) => {
         if (arr.length === 0) return -1
         let max = arr[0]
         let maxIndex = 0
-        for (var i = 1; i < arr.length; i++) {
+        for (let i = 1; i < arr.length; i++) {
             if (arr[i] > max) {
                 maxIndex = i
                 max = arr[i]

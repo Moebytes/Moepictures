@@ -54,7 +54,7 @@ export default class UtilFunctions {
     
     public static isSafari = () => {
         // @ts-ignore
-        return /constructor/i.test(window.HTMLElement) || (function (p) {return p.toString() === "[object SafariRemoteNotification]" })(!window["safari"] || (typeof safari !== "undefined" && safari.pushNotification))
+        return /constructor/i.test(window.HTMLElement) || ((p) => p.toString() === "[object SafariRemoteNotification]")(!window["safari"] || (typeof safari !== "undefined" && safari.pushNotification))
     }
 
     public static decodeEntities = (encodedString: string) => {
@@ -66,9 +66,9 @@ export default class UtilFunctions {
             lt  : "<",
             gt  : ">"
         }
-        return encodedString.replace(regex, function(match, entity) {
+        return encodedString.replace(regex, (match, entity) => {
             return translate[entity]
-        }).replace(/&#(\d+);/gi, function(match, numStr) {
+        }).replace(/&#(\d+);/gi, (match, numStr) => {
             const num = parseInt(numStr, 10)
             return String.fromCharCode(num)
         })
@@ -122,7 +122,7 @@ export default class UtilFunctions {
         )
     }
 
-    public static alphaNumeric(str: string) {
+    public static alphaNumeric = (str: string) => {
         for (let i = 0; i < str.length; i++) {
           const code = str.charCodeAt(i)
           if (!(code > 47 && code < 58) && // 0-9

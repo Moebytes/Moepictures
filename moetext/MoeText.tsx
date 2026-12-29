@@ -518,7 +518,7 @@ export default class MoeText {
     }
 
     public static commonChain = (text: string, emojis: any, mentions = false) => {
-        const styles: Record<string, React.CSSProperties> = {
+        const styles: {[key: string]: React.CSSProperties} = {
             "**": {fontWeight: "bold"},
             "//": {fontStyle: "italic"},
             "__": {textDecoration: "underline"},

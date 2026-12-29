@@ -14,7 +14,7 @@ let typecheck = env.TYPECHECK === "yes"
 
 export default defineConfig({
     tools: {
-        rspack(config) {
+        rspack: (config) => {
             config.module = config.module || {}
             config.module.rules = config.module.rules || []
 

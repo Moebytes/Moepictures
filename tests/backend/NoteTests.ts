@@ -70,7 +70,7 @@ test("POST /api/note/approve: targets the original post", async () => {
         imageWidth: 48, imageHeight: 32, imageHash: "abc"}]
     await admin.post("note/save", {postID: originalID, order: 1, data: [{...data[0], translation: "Hi"}]})
     await alice.post("note/save/request", {postID: originalID, order: 1, data, reason: "Translation"})
-    const {postID} = await one('SELECT "postID" FROM "unverified posts" WHERE "originalID" = $1', originalID)
+    const {postID} = await one("SELECT \"postID\" FROM \"unverified posts\" WHERE \"originalID\" = $1", originalID)
     assert.notEqual(postID, originalID)
     const [pending] = await admin.get("notes/unverified?postID=" + postID)
     assert.equal(pending.translation, "Hello")
@@ -102,7 +102,7 @@ test("POST /api/note/reject: preserves the published translation", async () => {
     await alice.put("note/update", update, 403)
     await admin.put("note/update", update)
     await alice.post("note/save/request", {postID: originalID, order: 1, data: [note], reason: "Translation"})
-    const {postID} = await one('SELECT "postID" FROM "unverified posts"')
+    const {postID} = await one("SELECT \"postID\" FROM \"unverified posts\"")
     const proposal = {postID, originalID, order: 1, username: "alice", data: [{...note, translation: "Greetings"}]}
     await admin.put("note/save/unverified", proposal)
     assert.equal((await admin.get("notes/unverified?postID=" + postID))[0].translation, "Greetings")
@@ -118,7 +118,7 @@ const proposal = async () => {
     const originalID = await post()
     await services.files.uploadFile(`image/${originalID}-1-flower.png`, png, false)
     await alice.post("note/save/request", {postID: originalID, order: 1, data: [note], reason: "Translate"})
-    const {postID} = await one('SELECT "postID" FROM "unverified posts"')
+    const {postID} = await one("SELECT \"postID\" FROM \"unverified posts\"")
     return {admin, alice, postID, originalID}
 }
 

@@ -114,7 +114,7 @@ test("DELETE /api/post/emptybin: keeps active posts", async () => {
     await alice.delete("post/emptybin", 403)
     assert.equal((await sql.post.post(postID))!.deleted, true)
     await admin.delete("post/emptybin")
-    assert.deepEqual(await rows('SELECT "postID" FROM posts'), [{postID: keep}])
+    assert.deepEqual(await rows("SELECT \"postID\" FROM posts"), [{postID: keep}])
 })
 
 test("PUT /api/post/quickedit: restores tags and groups", async () => {
@@ -206,7 +206,7 @@ test("PUT /api/post/undelete/unverified: restores a rejected upload", async (t) 
     await bob.delete(remove, 403)
     await alice.delete(remove)
     assert.deepEqual(await alice.get("post/pending"), [])
-    assert.deepEqual(await rows('SELECT * FROM "unverified posts"'), [])
+    assert.deepEqual(await rows("SELECT * FROM \"unverified posts\""), [])
 })
 
 test("PUT /api/post/quickedit: isolates pending parent links", async (t) => {
@@ -225,10 +225,10 @@ test("PUT /api/post/quickedit/unverified: defers history until approval", async 
     const admin = await client("diana")
     const alice = await client("alice")
     await admin.post("post/upload", await upload(admin))
-    const {postID} = await one('SELECT "postID" FROM posts')
+    const {postID} = await one("SELECT \"postID\" FROM posts")
     await alice.put("post/quickedit/unverified", {postID, type: "image", rating: "cute", style: "2d",
         source: {title: "Autumn"}, reason: "Correct title"})
-    const pending = await one('SELECT * FROM "unverified posts"')
+    const pending = await one("SELECT * FROM \"unverified posts\"")
     assert.equal(pending.originalID, postID)
     assert.equal(pending.updater, "alice")
     assert.equal(pending.imageChanged, false)
@@ -334,7 +334,7 @@ test("POST /api/post/compress: separates originals and upscales", async (t) => {
     const webp = await sharp(bytes).metadata()
     assert.deepEqual([webp.format, webp.width, webp.height], ["webp", 24, 16])
     await admin.post("post/approve", {postID})
-    const published = await one('SELECT * FROM images')
+    const published = await one("SELECT * FROM images")
     assert.deepEqual([published.width, published.height, published.upscaledWidth, published.upscaledHeight], [24, 16, 72, 48])
     await checkPages(admin, published.postID, [bytes])
     const key = `image/${published.postID}-1-${published.upscaledFilename}`

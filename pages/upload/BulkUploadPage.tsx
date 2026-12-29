@@ -60,7 +60,7 @@ import permissions from "../../structures/Permissions"
 import {Post, PostType, PostRating, PostStyle, UploadTag, UploadImage, SourceLookup, TagLookup} from "../../types/Types"
 import "./styles/uploadpage.less"
 
-let enterLinksTimer = null as any
+let enterLinksTimer: ReturnType<typeof setTimeout> | undefined
 let caretPosition = 0
 
 const BulkUploadPage: React.FunctionComponent = (props) => {

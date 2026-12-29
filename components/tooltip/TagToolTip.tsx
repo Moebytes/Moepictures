@@ -20,7 +20,7 @@ import twitter from "../../assets/icons/twitter.png"
 import {PostSearch, Tag} from "../../types/Types"
 import "./styles/tagtooltip.less"
 
-let changeTimer = null as any
+let changeTimer: ReturnType<typeof setTimeout> | undefined
 let changeTimeout = 400
 
 const TagToolTip: React.FunctionComponent = (props) => {

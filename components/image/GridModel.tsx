@@ -14,8 +14,8 @@ import {OrbitControls, GLTFLoader, OBJLoader, FBXLoader} from "three-stdlib"
 import {VRMLoaderPlugin} from "@pixiv/three-vrm"
 import functions from "../../functions/Functions"
 
-let imageTimer = null as any
-let id = null as any
+let imageTimer: ReturnType<typeof setTimeout> | undefined
+let id = 0
 
 const GridModel = forwardRef<GridWrapperRef, GridWrapperProps>((props, parentRef) => {
     const {mobile} = useLayoutSelector()
@@ -155,7 +155,7 @@ const GridModel = forwardRef<GridWrapperRef, GridWrapperProps>((props, parentRef
                 renderer.setClearColor(0x000000, 1)
                 setScreenshot(renderer.domElement.toDataURL())
                 renderer.setClearColor(0x000000, 0)
-                imageTimer = null
+                imageTimer = undefined
             }, 100)
         })
         controls.update()

@@ -148,8 +148,8 @@ export default class ImageFunctions {
             let live2d = false
             let ugoira = false
             if (allowed) {
-                const MB = file.size / (1024 * 1024)
-                if (MB <= maxSize || permissions.isMod(session)) {
+                const sizeMB = file.size / (1024 * 1024)
+                if (sizeMB <= maxSize || permissions.isMod(session)) {
                     if (result.mime === "application/zip") {
                         live2d = await functions.file.isLive2DZip(new Uint8Array(bytes).buffer)
                         ugoira = await functions.file.isUgoiraZip(new Uint8Array(bytes).buffer)
@@ -188,9 +188,9 @@ export default class ImageFunctions {
         const webp = result?.mime === "image/webp"
         const avif = result?.mime === "image/avif"
         if (jpg || png || gif || webp || avif) {
-            const MB = bytes.byteLength / (1024*1024)
+            const sizeMB = bytes.byteLength / (1024*1024)
             const maxSize = functions.validation.maxTagFileSize({jpg, png, gif, webp, avif})
-            if (MB <= maxSize) {
+            if (sizeMB <= maxSize) {
                 let url = URL.createObjectURL(file)
                 let croppedURL = ""
                 if (gif) {
@@ -250,30 +250,18 @@ export default class ImageFunctions {
     public static trimCanvas = (canvas: HTMLCanvasElement) => {
         const context = canvas.getContext("2d")!
 
-        const topLeft = {
-            x: canvas.width,
-            y: canvas.height,
-            update(x: number, y: number) {
-                this.x = Math.min(this.x,x)
-                this.y = Math.min(this.y,y)
-            }
-        }
-        const bottomRight = {
-            x: 0,
-            y: 0,
-            update(x: number, y: number) {
-                this.x = Math.max(this.x, x)
-                this.y = Math.max(this.y, y)
-            }
-        }
+        const topLeft = {x: canvas.width, y: canvas.height}
+        const bottomRight = {x: 0, y: 0}
 
         const imageData = context.getImageData(0, 0, canvas.width, canvas.height)
         for(let x = 0; x < canvas.width; x++) {
             for(let y = 0; y < canvas.height; y++) {
                 const alpha = imageData.data[((y * (canvas.width * 4)) + (x * 4)) + 3]
                 if(alpha !== 0) {
-                    topLeft.update(x, y)
-                    bottomRight.update(x, y)
+                    topLeft.x = Math.min(topLeft.x, x)
+                    topLeft.y = Math.min(topLeft.y, y)
+                    bottomRight.x = Math.max(bottomRight.x, x)
+                    bottomRight.y = Math.max(bottomRight.y, y)
                 }
             }
         }

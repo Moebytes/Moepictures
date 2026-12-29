@@ -50,7 +50,7 @@ test("POST /api/apple/notifications: deduplicates renewals", async (t) => {
     await notify()
     assert.equal((await alice.session()).premium, false)
     assert.equal((await one("SELECT platform FROM subscriptions")).platform, "ios")
-    assert.deepEqual((await rows('SELECT event FROM "subscription events" ORDER BY "eventID"')).map((r) => r.event),
+    assert.deepEqual((await rows("SELECT event FROM \"subscription events\" ORDER BY \"eventID\"")).map((r) => r.event),
         ["DID_RENEW", "EXPIRED"])
 })
 
@@ -77,7 +77,7 @@ test("POST /api/google/notifications: validates and revokes once", async (t) => 
     email = process.env.GOOGLE_CLIENT_EMAIL!
     await send()
     await send()
-    assert.equal((await one('SELECT event FROM "subscription events"')).event, "SUBSCRIPTION_REVOKED")
+    assert.equal((await one("SELECT event FROM \"subscription events\"")).event, "SUBSCRIPTION_REVOKED")
     assert.equal(androidPurchase.mock.callCount(), 3)
     assert.equal((await sql.user.user("alice"))!.premium, false)
 })

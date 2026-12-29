@@ -28,5 +28,5 @@ test("DeletedPostRow: permanently deletes the selected post", async (t) => {
     const page = await open(t, admin, "/history?type=delete")
     const request = await confirmHistory(page, "Delete", "post/delete", "Delete")
     assert.equal(new URL(request.url()).searchParams.get("postID"), postID)
-    assert.deepEqual(await rows('SELECT * FROM posts WHERE "postID" = $1', postID), [])
+    assert.deepEqual(await rows("SELECT * FROM posts WHERE \"postID\" = $1", postID), [])
 })

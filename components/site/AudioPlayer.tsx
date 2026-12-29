@@ -32,7 +32,7 @@ let audioNode: Tone.ToneAudioNode
 let bitcrusherNode: AudioWorkletNode
 let soundtouchNode: AudioWorkletNode
 let gainNode: Tone.Gain
-let timer = null as any
+let timer: ReturnType<typeof setTimeout> | undefined
 
 const initialize = async () => {
     player = new Tone.Player(silence).sync().start()
