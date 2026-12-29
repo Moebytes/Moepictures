@@ -10,7 +10,7 @@ import {base, client} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("withPostWrapper: enables upscaled images", async t => {
+test("withPostWrapper: enables upscaled images", async (t) => {
     const {postID} = await publish(t)
     const premium = await client("claire")
     const page = await open(t, premium, "/post/" + postID + "/garden", "favorite")

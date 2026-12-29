@@ -88,8 +88,8 @@ export const addToGroup = async (postIDs: string[], name: string, username: stri
     
     const oldPostIDs = existingPosts.map((p) => p.postID)
     const newPostIDs = [...existingPosts, ...toAdd].map((p) => p.postID)
-    const addedPosts = newPostIDs.filter(id => !oldPostIDs.includes(id))
-    const removedPosts = oldPostIDs.filter(id => !newPostIDs.includes(id))
+    const addedPosts = newPostIDs.filter((id) => !oldPostIDs.includes(id))
+    const removedPosts = oldPostIDs.filter((id) => !newPostIDs.includes(id))
     let existingOrders = existingPosts.map((p) => ({postID: p.postID, order: p.order}))
     let newPosts = [...existingOrders, ...toInsert]
 
@@ -426,8 +426,8 @@ const GroupRoutes = (app: Express) => {
 
             const oldPostIDs = group.posts.map((p) => p.postID)
             const newPostIDs = newPosts.map((p) => p.postID)
-            const addedPosts = newPostIDs.filter(id => !oldPostIDs.includes(id))
-            const removedPosts = oldPostIDs.filter(id => !newPostIDs.includes(id))
+            const addedPosts = newPostIDs.filter((id) => !oldPostIDs.includes(id))
+            const removedPosts = oldPostIDs.filter((id) => !newPostIDs.includes(id))
 
             const groupHistory = await sql.history.groupHistory(group.groupID)
             const updated = await sql.group.group(slug) as GroupPosts

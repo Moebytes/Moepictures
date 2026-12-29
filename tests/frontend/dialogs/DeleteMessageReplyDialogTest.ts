@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {open, message} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("DeleteMessageReplyDialog: removes only the selected reply", async t => {
+test("DeleteMessageReplyDialog: removes only the selected reply", async (t) => {
     const {alice, bob, messageID} = await message()
     for (const content of ["Try ink.", "Try watercolor."]) {
         await bob.post("message/reply", {messageID, content, r18: false})
@@ -19,5 +19,5 @@ test("DeleteMessageReplyDialog: removes only the selected reply", async t => {
     const page = await open(t, bob, "/message/" + messageID, "message/read")
     await page.locator(".reply-options-text").filter({hasText: "Delete"}).last().click()
     await submit(page, "DELETE", "message/reply/delete", {messageID, replyID: last.replyID})
-    assert.deepEqual((await alice.get(path)).map(reply => reply.replyID), [first.replyID])
+    assert.deepEqual((await alice.get(path)).map((reply) => reply.replyID), [first.replyID])
 })

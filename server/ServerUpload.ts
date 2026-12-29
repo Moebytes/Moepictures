@@ -466,8 +466,8 @@ export default class ServerUpload {
         
         let oldNameSet = new Set<string>(oldTagGroups.filter(Boolean).map((o) => o.name))
         let newNameSet = new Set<string>(newTagGroups.filter(Boolean).map((n) => n.name))
-        let addedGroups = [...newNameSet].filter(tag => !oldNameSet.has(tag)).filter(Boolean)
-        let removedGroups = [...oldNameSet].filter(tag => !newNameSet.has(tag)).filter(Boolean)
+        let addedGroups = [...newNameSet].filter((tag) => !oldNameSet.has(tag)).filter(Boolean)
+        let removedGroups = [...oldNameSet].filter((tag) => !newNameSet.has(tag)).filter(Boolean)
 
         for (const tagGroup of addedTagGroups) {
             if (!tagGroup) continue
@@ -523,8 +523,8 @@ export default class ServerUpload {
         ...series.map((s: MiniTag | UploadTag) => s.tag), ...newTags.map((n: MiniTag | UploadTag) => n.tag), ...tags] as string[]
         let oldTagsSet = new Set<string>(post?.tags || [])
         let newTagsSet = new Set<string>(combinedTags)
-        let addedTags = [...newTagsSet].filter(tag => !oldTagsSet.has(tag)).filter(Boolean)
-        let removedTags = [...oldTagsSet].filter(tag => !newTagsSet.has(tag)).filter(Boolean)
+        let addedTags = [...newTagsSet].filter((tag) => !oldTagsSet.has(tag)).filter(Boolean)
+        let removedTags = [...oldTagsSet].filter((tag) => !newTagsSet.has(tag)).filter(Boolean)
 
         let bulkTagUpdate = [] as BulkTag[]
         let tagObjectMapping = await serverFunctions.tags.tagMap()
@@ -675,8 +675,8 @@ export default class ServerUpload {
         if (data.originalPost) {
             let oldTagsSet = new Set<string>(data.originalPost.tags || [])
             let newTagsSet = new Set<string>(combinedTags)
-            let addedTags = [...newTagsSet].filter(tag => !oldTagsSet.has(tag)).filter(Boolean)
-            let removedTags = [...oldTagsSet].filter(tag => !newTagsSet.has(tag)).filter(Boolean)
+            let addedTags = [...newTagsSet].filter((tag) => !oldTagsSet.has(tag)).filter(Boolean)
+            let removedTags = [...oldTagsSet].filter((tag) => !newTagsSet.has(tag)).filter(Boolean)
             return {addedTags, removedTags}
         }
 
@@ -692,9 +692,9 @@ export default class ServerUpload {
         let {artists, characters, series, tags, imgChanged, addedTags, removedTags, vanillaBuffers, 
         upscaledVanillaBuffers, images, upscaledImages, imageFilenames, upscaledImageFilenames, 
         imageOrders, unverifiedImages, tagGroups, addedTagGroups, removedTagGroups, username, reason} = data
-        const artistsArr = artists.map((a: MiniTag | UploadTag) => a.tag).filter(tag => tag !== undefined)
-        const charactersArr = characters.map((c: MiniTag | UploadTag) => c.tag).filter(tag => tag !== undefined)
-        const seriesArr = series.map((s: MiniTag | UploadTag) => s.tag).filter(tag => tag !== undefined)
+        const artistsArr = artists.map((a: MiniTag | UploadTag) => a.tag).filter((tag) => tag !== undefined)
+        const charactersArr = characters.map((c: MiniTag | UploadTag) => c.tag).filter((tag) => tag !== undefined)
+        const seriesArr = series.map((s: MiniTag | UploadTag) => s.tag).filter((tag) => tag !== undefined)
 
         const updated = await sql.post.post(post.postID) as PostFull
         let r18 = functions.post.isR18(updated.rating)

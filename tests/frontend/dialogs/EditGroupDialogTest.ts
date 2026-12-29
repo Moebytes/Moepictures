@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {garden} from "../Moderation.ts"
 import {submit, groupAction} from "../Dialog.ts"
 
-test("EditGroupDialog: renames a group using the original slug", async t => {
+test("EditGroupDialog: renames a group using the original slug", async (t) => {
     const postID = await garden()
     const page = await groupAction(t, "Edit")
     const name = "Summer flowers"
@@ -24,7 +24,7 @@ test("EditGroupDialog: renames a group using the original slug", async t => {
     assert.equal(group.posts[0].postID, postID)
 })
 
-test("EditGroupDialog: queues a rename for review", async t => {
+test("EditGroupDialog: queues a rename for review", async (t) => {
     await garden()
     const page = await groupAction(t, "Edit", "bob")
     const name = "Summer flowers"

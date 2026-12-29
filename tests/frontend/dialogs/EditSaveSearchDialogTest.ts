@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client} from "../../Helpers.ts"
 import {submit, saveSearches} from "../Dialog.ts"
 
-test("EditSaveSearchDialog: replaces the old key and query", async t => {
+test("EditSaveSearchDialog: replaces the old key and query", async (t) => {
     const premium = await client("claire")
     await premium.post("user/savesearch", {name: "flowers", tags: "rose"})
     const page = await saveSearches(t, premium)
@@ -20,7 +20,7 @@ test("EditSaveSearchDialog: replaces the old key and query", async t => {
     assert.deepEqual((await premium.session()).savedSearches, {garden: "lily sky"})
 })
 
-test("EditSaveSearchDialog: deletes only the selected query", async t => {
+test("EditSaveSearchDialog: deletes only the selected query", async (t) => {
     const premium = await client("claire")
     await premium.post("user/savesearch", {name: "flowers", tags: "rose"})
     await premium.post("user/savesearch", {name: "sky", tags: "clouds"})

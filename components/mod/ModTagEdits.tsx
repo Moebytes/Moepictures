@@ -22,7 +22,7 @@ let limit = 100
 let pageAmount = 15
 
 const ModTagEdits: React.FunctionComponent = (props) => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {siteHue, siteSaturation, siteLightness, i18n} = useThemeSelector()
     const {mobile} = useLayoutSelector()
     const {session} = useSessionSelector()

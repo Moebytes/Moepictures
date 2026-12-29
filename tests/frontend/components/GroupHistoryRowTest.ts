@@ -11,7 +11,7 @@ import {png} from "../../Uploads.ts"
 import {deleteRevision} from "../History.ts"
 import {open, revert} from "../Browser.ts"
 
-test("GroupHistoryRow: restores name and order", async t => {
+test("GroupHistoryRow: restores name and order", async (t) => {
     const admin = await client("diana")
     const ids = [await post(), await post()]
     for (const id of ids) await services.files.uploadFile(`image/${id}-1-flower.png`, png, false)
@@ -22,10 +22,10 @@ test("GroupHistoryRow: restores name and order", async t => {
     const payload = await revert(page, "group/edit")
     assert.equal(payload.slug, "summer")
     assert.equal(payload.name, "Garden")
-    assert.deepEqual((await admin.get("group?name=garden")).posts.map(p => p.postID), ids)
+    assert.deepEqual((await admin.get("group?name=garden")).posts.map((p) => p.postID), ids)
 })
 
-test("GroupHistoryRow: deletes only the older revision", async t => {
+test("GroupHistoryRow: deletes only the older revision", async (t) => {
     const admin = await client("diana")
     const ids = [await post(), await post()]
     for (const id of ids) await services.files.uploadFile(`image/${id}-1-flower.png`, png, false)

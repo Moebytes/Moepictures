@@ -64,7 +64,7 @@ let enterLinksTimer = null as any
 let caretPosition = 0
 
 const BulkUploadPage: React.FunctionComponent = (props) => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {i18n, siteHue, siteSaturation, siteLightness} = useThemeSelector()
     const {setHideNavbar, setHideTitlebar, setHideSidebar, setRelative} = useLayoutActions()
     const {setEnableDrag} = useInteractionActions()
@@ -513,8 +513,8 @@ const BulkUploadPage: React.FunctionComponent = (props) => {
                     }
                 }
                 const tagSet = new Set(data.tags)
-                toAppend.forEach(tag => tagSet.add(tag))
-                toRemove.forEach(tag => tagSet.delete(tag))
+                toAppend.forEach((tag) => tagSet.add(tag))
+                toRemove.forEach((tag) => tagSet.delete(tag))
                 data.tags = Array.from(tagSet)
             }
 

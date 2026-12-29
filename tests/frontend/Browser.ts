@@ -36,7 +36,7 @@ export const open = async (t: Context, api: Client, path: string, endpoint?: str
 
     const [name, value] = api.cookie().split("=")
     await context.addCookies([{name, value, url: base, httpOnly: true}])
-    await context.route("**/*", route => {
+    await context.route("**/*", (route) => {
         const req = route.request()
         if (new URL(req.url()).origin !== base) return route.abort()
         for (const asset of ["bitcrusher.js", "soundtouch.js"]) {
@@ -48,8 +48,8 @@ export const open = async (t: Context, api: Client, path: string, endpoint?: str
     const page = await context.newPage()
     page.setDefaultTimeout(12000)
     const errors: string[] = []
-    page.on("pageerror", error => errors.push(error.stack ?? error.message))
-    page.on("response", response => {
+    page.on("pageerror", (error) => errors.push(error.stack ?? error.message))
+    page.on("response", (response) => {
         if (response.status() >= 400 && response.url().startsWith(base + "/api/")) {
             errors.push(response.status() + " " + new URL(response.url()).pathname)
         }
@@ -62,7 +62,7 @@ export const open = async (t: Context, api: Client, path: string, endpoint?: str
         assert.deepEqual(errors, [], "Unexpected browser or API errors")
     })
     const [response] = await Promise.all([
-        endpoint && page.waitForResponse(r => {
+        endpoint && page.waitForResponse((r) => {
             const url = new URL(r.url())
             return typeof endpoint === "string" ? url.pathname === "/api/" + endpoint : endpoint(url)
         }, {timeout: 6500}),
@@ -78,7 +78,7 @@ export const open = async (t: Context, api: Client, path: string, endpoint?: str
 export const revert = async (page: Page, endpoint: string) => {
     await page.locator(".historyrow-options-container").filter({hasText: /^Revert$/i}).last().click()
     const [response] = await Promise.all([
-        page.waitForResponse(r => r.url() === base + "/api/" + endpoint && r.request().method() === "PUT"),
+        page.waitForResponse((r) => r.url() === base + "/api/" + endpoint && r.request().method() === "PUT"),
         page.getByRole("button", {name: "Yes", exact: true}).click()
     ])
     assert.equal(response.status(), 200, await response.text())
@@ -103,7 +103,7 @@ export const message = async () => {
 }
 
 export const search = async (t: Context, route: string, expected: Record<string, string>) => {
-    await open(t, await client("diana"), "/" + route + "?query=rose%20%26%20lily&page=13", "search/" + route, request => {
+    await open(t, await client("diana"), "/" + route + "?query=rose%20%26%20lily&page=13", "search/" + route, (request) => {
         const params = new URL(request.url()).searchParams
         assert.equal(params.get("query"), "rose & lily")
         for (const [key, value] of Object.entries(expected)) assert.equal(params.get(key), value, key)

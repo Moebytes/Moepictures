@@ -9,16 +9,16 @@ import {test} from "../../Test.ts"
 import {base} from "../../Helpers.ts"
 import {open, message} from "../Browser.ts"
 
-test("MessagePage: marks the selected conversation read", async t => {
+test("MessagePage: marks the selected conversation read", async (t) => {
     const {bob, messageID} = await message()
     assert.equal(await bob.get("user/checkmail"), true)
-    await open(t, bob, "/message/" + messageID, "message/read", request => {
+    await open(t, bob, "/message/" + messageID, "message/read", (request) => {
         assert.deepEqual(request.postDataJSON(), {messageID, forceRead: true})
     })
     assert.equal(await bob.get("user/checkmail"), false)
 })
 
-test("MessagePage: delivers a reply to the sender", async t => {
+test("MessagePage: delivers a reply to the sender", async (t) => {
     const {alice, bob, messageID} = await message()
     const page = await open(t, bob, "/message/" + messageID, "message/read")
     const content = "Try watercolor."

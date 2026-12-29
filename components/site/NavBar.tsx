@@ -32,7 +32,7 @@ import HSLDropdown from "../../ui/HSLDropdown"
 import "./styles/navbar.less"
 
 const NavBar: React.FunctionComponent = () => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {i18n, siteHue, siteSaturation, siteLightness, particles, particleAmount, particleSize, particleSpeed} = useThemeSelector()
     const {setParticles, setParticleAmount, setParticleSize, setParticleSpeed} = useThemeActions()
     const {mobile, tablet, relative, hideNavbar, hideSidebar, hideSortbar, hideTitlebar, hideMobileNavbar} = useLayoutSelector()

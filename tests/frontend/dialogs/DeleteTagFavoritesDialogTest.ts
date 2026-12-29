@@ -10,7 +10,7 @@ import {client, post} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("DeleteTagFavoritesDialog: clears the current user's favorites", async t => {
+test("DeleteTagFavoritesDialog: clears the current user's favorites", async (t) => {
     const alice = await client("alice")
     const bob = await client("bob")
     await post(["rose", "garden"])

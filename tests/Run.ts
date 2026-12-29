@@ -115,13 +115,13 @@ try {
         await new Promise<void>((done, fail) => {
             redis!.once("error", fail)
             redis!.once("exit", () => fail(new Error("Redis failed to start")))
-            redis!.stdout!.on("data", data => {
+            redis!.stdout!.on("data", (data) => {
                 if (data.toString().includes("Ready to accept connections")) done()
             })
         })
     }
     worker = spawn(process.execPath, ["--enable-source-maps", "--test", "--test-force-exit",
-        ...args.filter(arg => !["--no-redis", "--frontend"].includes(arg)),
+        ...args.filter((arg) => !["--no-redis", "--frontend"].includes(arg)),
         "--test-reporter=./tests/Reporter.ts", frontend ? "tests/frontend/Index.ts" : "tests/backend/Index.ts"], {env, stdio: "inherit"})
     const [status] = await once(worker, "exit")
     process.exitCode = status ?? 1

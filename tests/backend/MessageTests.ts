@@ -10,7 +10,7 @@ import {client, rows, one} from "../Helpers.ts"
 
 const topic = {title: "Spring drawing", content: "How do you paint a rose?", r18: false}
 
-test("GET /api/notifications: delivers new messages", async t => {
+test("GET /api/notifications: delivers new messages", async (t) => {
     const alice = await client("alice")
     const bob = await client("bob")
     for (const recipients of [[], ["alice"], ["bob", "missing"]]) {

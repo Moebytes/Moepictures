@@ -14,7 +14,7 @@ const verify = "premium/verify-purchase"
 const ios = {platform: "ios", purchaseToken: "test-purchase"}
 const android = {platform: "android", purchaseToken: "test-purchase"}
 
-test("POST /api/premium/verify-purchase: validates Apple subscriptions", async t => {
+test("POST /api/premium/verify-purchase: validates Apple subscriptions", async (t) => {
     const alice = await client("alice")
     const bob = await client("bob")
     const transaction = {appAccountToken: (await alice.session()).accountToken, productId: "other", revocationDate: undefined as number | undefined,
@@ -32,7 +32,7 @@ test("POST /api/premium/verify-purchase: validates Apple subscriptions", async t
     assert.equal((await alice.session()).premium, false)
 })
 
-test("POST /api/apple/notifications: deduplicates renewals", async t => {
+test("POST /api/apple/notifications: deduplicates renewals", async (t) => {
     const alice = await client("alice")
     const notification = {notificationUUID: "renewal", notificationType: "DID_RENEW", data: {signedTransactionInfo: "info"}}
     const transaction = {appAccountToken: (await alice.session()).accountToken, originalTransactionId: "original",
@@ -50,11 +50,11 @@ test("POST /api/apple/notifications: deduplicates renewals", async t => {
     await notify()
     assert.equal((await alice.session()).premium, false)
     assert.equal((await one("SELECT platform FROM subscriptions")).platform, "ios")
-    assert.deepEqual((await rows('SELECT event FROM "subscription events" ORDER BY "eventID"')).map(r => r.event),
+    assert.deepEqual((await rows('SELECT event FROM "subscription events" ORDER BY "eventID"')).map((r) => r.event),
         ["DID_RENEW", "EXPIRED"])
 })
 
-test("POST /api/google/notifications: validates and revokes once", async t => {
+test("POST /api/google/notifications: validates and revokes once", async (t) => {
     const alice = await client("alice")
     const item = {productId: "com.moebytes.moepictures.premium", latestSuccessfulOrderId: "order",
         offerDetails: {basePlanId: "unknown"}, expiryTime: new Date(Date.now() + 86400000).toISOString()}

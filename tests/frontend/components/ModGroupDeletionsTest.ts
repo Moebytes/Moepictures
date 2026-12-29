@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client, post} from "../../Helpers.ts"
 import {garden, proposal, review} from "../Moderation.ts"
 
-test("ModGroupDeletions: deletes the group and keeps its post", async t => {
+test("ModGroupDeletions: deletes the group and keeps its post", async (t) => {
     const postID = await garden()
     const data = {slug: "garden", name: "Garden"}
     const admin = await proposal(t, "group-deletions", "group/delete", data, {slug: data.slug})
@@ -17,7 +17,7 @@ test("ModGroupDeletions: deletes the group and keeps its post", async t => {
     assert.equal((await admin.get("post?postID=" + postID)).postID, postID)
 })
 
-test("ModGroupDeletions: removes one member and keeps the group", async t => {
+test("ModGroupDeletions: removes one member and keeps the group", async (t) => {
     const admin = await client("diana")
     const alice = await client("alice")
     const postID = await post()
@@ -27,6 +27,6 @@ test("ModGroupDeletions: removes one member and keeps the group", async t => {
     await alice.post("group/post/delete/request", {removalItems: [item], reason: "Wrong group"})
     const body = await review(t, admin, "group-deletions", "group/post/delete/request/fulfill")
     assert.deepEqual(body, {...item, username: "alice", accepted: true})
-    assert.deepEqual((await admin.get("group?name=garden")).posts.map(p => p.postID), [other])
+    assert.deepEqual((await admin.get("group?name=garden")).posts.map((p) => p.postID), [other])
     assert.deepEqual(await admin.get("group/delete/request/list"), [])
 })

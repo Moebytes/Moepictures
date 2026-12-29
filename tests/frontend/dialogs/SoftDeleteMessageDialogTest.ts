@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {open, message} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("SoftDeleteMessageDialog: keeps the sender's copy", async t => {
+test("SoftDeleteMessageDialog: keeps the sender's copy", async (t) => {
     const {alice, bob, messageID} = await message()
     const page = await open(t, bob, "/mail", "search/messages")
     await page.locator(".message").filter({hasText: "Spring drawing"}).locator(".message-opt-icon").last().click()

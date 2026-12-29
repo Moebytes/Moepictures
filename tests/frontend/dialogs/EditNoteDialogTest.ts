@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {publish} from "../../backend/Media.ts"
 import {editTranslation, submitData} from "../Dialog.ts"
 
-test("EditNoteDialog: saves a revised translation on page two", async t => {
+test("EditNoteDialog: saves a revised translation on page two", async (t) => {
     const {admin, postID} = await publish(t, true)
     const note = {transcript: "Bonjour", translation: "Hello", x: 3, y: 4, width: 24, height: 12,
         imageWidth: 36, imageHeight: 24, imageHash: "abc", rotation: 0}
@@ -22,5 +22,5 @@ test("EditNoteDialog: saves a revised translation on page two", async t => {
     assert.equal(body.data[0].transcript, note.transcript)
     assert.equal(body.data[0].translation, "Greetings")
     const notes = await admin.get("notes?postID=" + postID)
-    assert.deepEqual(notes.map(n => [n.order, n.translation]), [[2, "Greetings"]])
+    assert.deepEqual(notes.map((n) => [n.order, n.translation]), [[2, "Greetings"]])
 })

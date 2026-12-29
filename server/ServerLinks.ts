@@ -68,7 +68,7 @@ export default class ServerLinks {
             let link = ($(el).find("a").first().attr("href") || "").replace(/^\/\//, "http://").replace("http://", "https://")
             let link2 = ($(el).find("a").last().attr("href") || "").replace(/^\/\//, "http://").replace("http://", "https://")
             const textTds = $(el).find("td").filter((_, td) => $(td).children("img").length === 0).map((_, td) => $(td).text().trim()).get()
-            const similarity = parseFloat(textTds.find(text => /% similarity$/.test(text)) || "")
+            const similarity = parseFloat(textTds.find((text) => /% similarity$/.test(text)) || "")
 
             if (similarity > 75) {
                 if (link.includes("danbooru.donmai.us")) {

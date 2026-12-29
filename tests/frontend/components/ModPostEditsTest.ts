@@ -10,7 +10,7 @@ import {client, post, one, services} from "../../Helpers.ts"
 import {upload} from "../../Uploads.ts"
 import {review} from "../Moderation.ts"
 
-test("ModPostEdits: publishes the pending revision", async t => {
+test("ModPostEdits: publishes the pending revision", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     await post()

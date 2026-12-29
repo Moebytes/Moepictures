@@ -268,7 +268,7 @@ const CharacterRectShape = wrapShape(({width, height, scale, onMouseEnter, onMou
 })
 
 const NoteEditor: React.FunctionComponent<Props> = (props) => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {theme, siteHue, siteSaturation, siteLightness} = useThemeSelector()
     const {enableDrag} = useInteractionSelector()
     const {setEnableDrag} = useInteractionActions()

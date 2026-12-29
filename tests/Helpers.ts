@@ -55,7 +55,7 @@ if (process.env.REDIS === "on") {
 const server = app.listen(0, "127.0.0.1")
 await once(server, "listening")
 export const base = "http://127.0.0.1:" + server.address().port
-after(() => new Promise<void>(done => server.close(done)))
+after(() => new Promise<void>((done) => server.close(done)))
 
 export const password = "A-testing-Password42"
 const hash = await bcrypt.hash(password, 4)

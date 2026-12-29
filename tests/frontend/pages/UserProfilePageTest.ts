@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base, client, sql} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("UserProfilePage: saves excluded tags", async t => {
+test("UserProfilePage: saves excluded tags", async (t) => {
     const page = await open(t, await client("alice"), "/profile")
     const blacklist = "garden pink"
     const [response] = await Promise.all([
@@ -21,7 +21,7 @@ test("UserProfilePage: saves excluded tags", async t => {
     assert.equal((await sql.user.user("alice"))!.blacklist, blacklist)
 })
 
-test("UserProfilePage: sends the search interval in seconds", async t => {
+test("UserProfilePage: sends the search interval in seconds", async (t) => {
     const alice = await client("alice")
     const page = await open(t, alice, "/profile")
     const [response] = await Promise.all([

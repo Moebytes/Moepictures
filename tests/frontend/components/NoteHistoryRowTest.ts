@@ -11,7 +11,7 @@ import {png} from "../../Uploads.ts"
 import {deleteRevision} from "../History.ts"
 import {open, revert} from "../Browser.ts"
 
-test("NoteHistoryRow: restores the selected translation", async t => {
+test("NoteHistoryRow: restores the selected translation", async (t) => {
     const admin = await client("diana")
     const postID = await post()
     await services.files.uploadFile(`image/${postID}-1-flower.png`, png, false)
@@ -26,7 +26,7 @@ test("NoteHistoryRow: restores the selected translation", async t => {
     assert.equal((await admin.get("notes?postID=" + postID))[0].translation, "Hello")
 })
 
-test("NoteHistoryRow: deletes only the older revision", async t => {
+test("NoteHistoryRow: deletes only the older revision", async (t) => {
     const admin = await client("diana")
     const postID = await post()
     await services.files.uploadFile(`image/${postID}-1-flower.png`, png, false)

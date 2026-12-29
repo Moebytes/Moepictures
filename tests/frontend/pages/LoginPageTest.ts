@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base, password} from "../../Helpers.ts"
 import {accountForm} from "../Browser.ts"
 
-test("LoginPage: signs in with the current captcha", async t => {
+test("LoginPage: signs in with the current captcha", async (t) => {
     const {page, guest, captcha} = await accountForm(t, "/login")
     await page.locator("input.sitepage-input").first().fill("alice")
     await page.locator("input.sitepage-pass-input").fill(password)

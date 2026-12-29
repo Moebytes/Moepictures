@@ -31,7 +31,7 @@ import "./styles/userpage.less"
 let limit = 25
 
 const UserPage: React.FunctionComponent = () => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {siteHue, siteSaturation, siteLightness, i18n} = useThemeSelector()
     const {setHideNavbar, setHideTitlebar, setHideSidebar, setRelative} = useLayoutActions()
     const {setHeaderText, setSidebarText} = useActiveActions()
@@ -90,7 +90,7 @@ const UserPage: React.FunctionComponent = () => {
         let rating = functions.post.isR18(ratingType) ? functions.r18() : "all"
         const result = await functions.http.get("/api/user/uploads", {limit, rating, offset}, session, setSessionFlag)
         const images = result.map((p) => functions.link.getThumbnailLink(p.images[0], "tiny", session, mobile))
-        setUploads(prev => [...prev, ...result])
+        setUploads((prev) => [...prev, ...result])
         setAppendUploadImages(images)
     }
 
@@ -107,7 +107,7 @@ const UserPage: React.FunctionComponent = () => {
         let rating = functions.post.isR18(ratingType) ? functions.r18() : "all"
         const result = await functions.http.get("/api/user/favorites", {limit, rating, offset}, session, setSessionFlag)
         const images = result.map((f) => functions.link.getThumbnailLink(f.images[0], "tiny", session, mobile))
-        setFavorites(prev => [...prev, ...result])
+        setFavorites((prev) => [...prev, ...result])
         setAppendFavoriteImages(images)
     }
 

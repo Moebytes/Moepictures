@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base, client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("TitleBar: signs out the current session", async t => {
+test("TitleBar: signs out the current session", async (t) => {
     const alice = await client("alice")
     const page = await open(t, alice, "/posts", "search/posts")
     const [response] = await Promise.all([

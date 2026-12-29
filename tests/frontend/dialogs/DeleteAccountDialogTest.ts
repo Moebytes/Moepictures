@@ -10,7 +10,7 @@ import {client, one} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("DeleteAccountDialog: schedules deletion for the signed-in user", async t => {
+test("DeleteAccountDialog: schedules deletion for the signed-in user", async (t) => {
     const page = await open(t, await client("alice"), "/profile")
     await page.locator(".user-link").filter({hasText: "Delete Account"}).click()
     await submit(page, "DELETE", "user/delete", {}, "Delete Account")

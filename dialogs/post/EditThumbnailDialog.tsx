@@ -18,7 +18,7 @@ import {ThumbnailUpdate} from "../../types/PostTypes"
 import "../dialog.less"
 
 const EditThumbnailDialog: React.FunctionComponent = (props) => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {theme, siteHue, siteSaturation, siteLightness, i18n} = useThemeSelector()
     const {setEnableDrag} = useInteractionActions()
     const {setSessionFlag} = useSessionActions()

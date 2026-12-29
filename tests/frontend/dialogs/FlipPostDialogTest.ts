@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {publish} from "../../backend/Media.ts"
 import {submit, postAction} from "../Dialog.ts"
 
-test("FlipPostDialog: exchanges parent and child", async t => {
+test("FlipPostDialog: exchanges parent and child", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
     const [child] = await admin.get("post/children?postID=" + postID)

@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base, client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("LoginHistoryPage: signs out other sessions only", async t => {
+test("LoginHistoryPage: signs out other sessions only", async (t) => {
     const alice = await client("alice")
     const other = await client("alice")
     const page = await open(t, alice, "/login-history", "user/login/history")

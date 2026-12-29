@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {post} from "../../Helpers.ts"
 import {proposal} from "../Moderation.ts"
 
-test("ModTagAliases: merges the source into the target", async t => {
+test("ModTagAliases: merges the source into the target", async (t) => {
     const postID = await post(["flower"])
     await post(["rose"])
     const data = {tag: "flower", aliasTo: "rose"}

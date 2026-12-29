@@ -18,12 +18,12 @@ const reviewPost = async (t: Context, action: "Approve" | "Reject") => {
     return {alice, postID}
 }
 
-test("ModPosts: publishes the approved upload", async t => {
+test("ModPosts: publishes the approved upload", async (t) => {
     await reviewPost(t, "Approve")
     assert.deepEqual(await one("SELECT uploader, approver FROM posts"), {uploader: "alice", approver: "diana"})
 })
 
-test("ModPosts: returns a rejected upload to its owner", async t => {
+test("ModPosts: returns a rejected upload to its owner", async (t) => {
     const {alice, postID} = await reviewPost(t, "Reject")
     assert.equal((await alice.get("post/rejected"))[0].postID, postID)
 })

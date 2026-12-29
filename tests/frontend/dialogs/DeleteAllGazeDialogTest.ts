@@ -9,13 +9,13 @@ import {test} from "../../Test.ts"
 import {base, client, post} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("DeleteAllGazeDialog: clears synced viewing history", async t => {
+test("DeleteAllGazeDialog: clears synced viewing history", async (t) => {
     const premium = await client("claire")
     await premium.put("user/syncgaze", {history: [await post(), await post()]})
     const page = await open(t, premium, "/history?type=gaze", "posts")
     await page.getByText("Delete All", {exact: true}).click()
     const [response] = await Promise.all([
-        page.waitForResponse(r => r.url() === base + "/api/user/syncgaze" && r.request().postDataJSON().clear),
+        page.waitForResponse((r) => r.url() === base + "/api/user/syncgaze" && r.request().postDataJSON().clear),
         page.getByRole("button", {name: "Yes", exact: true}).click()
     ])
     assert.equal(response.status(), 200)

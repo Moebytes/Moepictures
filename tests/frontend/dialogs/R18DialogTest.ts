@@ -10,7 +10,7 @@ import {client, rows} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("R18Dialog: saves the owner's visibility preference", async t => {
+test("R18Dialog: saves the owner's visibility preference", async (t) => {
     await rows("UPDATE users SET username = 'moebytes' WHERE username = 'alice'")
     const owner = await client("moebytes")
     const page = await open(t, owner, "/profile")

@@ -10,7 +10,7 @@ import {client, post} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {submit, postAction} from "../Dialog.ts"
 
-test("ParentDialog: assigns a parent by ID", async t => {
+test("ParentDialog: assigns a parent by ID", async (t) => {
     const {admin, postID} = await publish(t)
     const parentID = await post()
     const page = await postAction(t, admin, postID, "Add to Parent")
@@ -19,7 +19,7 @@ test("ParentDialog: assigns a parent by ID", async t => {
     assert.equal((await admin.get("post?postID=" + postID)).parentID, parentID)
 })
 
-test("ParentDialog: queues the proposed parent for review", async t => {
+test("ParentDialog: queues the proposed parent for review", async (t) => {
     const {admin, postID} = await publish(t)
     const parentID = await post()
     const previous = await post()

@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base, client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("NewsBannerPage: publishes a message and link", async t => {
+test("NewsBannerPage: publishes a message and link", async (t) => {
     const page = await open(t, await client("diana"), "/news-banner", "user/session")
     const banner = {text: "See the new tags", link: "/tags?query=rose"}
     const inputs = page.locator("input.sitepage-input")

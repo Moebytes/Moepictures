@@ -10,7 +10,7 @@ import {client, base} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("PostImageOptions: adds and removes a favorite", async t => {
+test("PostImageOptions: adds and removes a favorite", async (t) => {
     const {postID} = await publish(t)
     const alice = await client("alice")
     const page = await open(t, alice, "/post/" + postID + "/garden", "favorite")

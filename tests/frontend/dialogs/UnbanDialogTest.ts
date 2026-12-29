@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("UnbanDialog: restores access for the selected user", async t => {
+test("UnbanDialog: restores access for the selected user", async (t) => {
     const admin = await client("diana")
     const alice = await client("alice")
     await admin.post("user/ban", {username: "alice", days: 2, reason: "Spam"})

@@ -10,7 +10,7 @@ import {client, post} from "../../Helpers.ts"
 import {confirmHistory} from "../History.ts"
 import {open} from "../Browser.ts"
 
-test("AliasHistoryRow: sends undo and redo IDs", async t => {
+test("AliasHistoryRow: sends undo and redo IDs", async (t) => {
     const admin = await client("diana")
     const postID = await post(["rose"])
     await post(["flower"])
@@ -23,7 +23,7 @@ test("AliasHistoryRow: sends undo and redo IDs", async t => {
     assert.deepEqual((await admin.get("post?postID=" + postID)).tags, ["flower"])
 })
 
-test("AliasHistoryRow: undoes and reapplies an implication", async t => {
+test("AliasHistoryRow: undoes and reapplies an implication", async (t) => {
     const admin = await client("diana")
     await post(["rose"])
     await post()
@@ -37,7 +37,7 @@ test("AliasHistoryRow: undoes and reapplies an implication", async t => {
     }
 })
 
-test("AliasHistoryRow: deletes an implication record", async t => {
+test("AliasHistoryRow: deletes an implication record", async (t) => {
     const admin = await client("diana")
     await post(["rose"])
     await post()

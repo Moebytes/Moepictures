@@ -33,7 +33,7 @@ let lastDeltaY = 0
 const loadAmount = 25
 
 const Carousel: React.FunctionComponent<Props> = (props) => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {siteHue, siteSaturation, siteLightness} = useThemeSelector()
     const {setEnableDrag} = useInteractionActions()
     const {session} = useSessionSelector()

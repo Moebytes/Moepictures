@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("PromoteDialog: grants the selected role", async t => {
+test("PromoteDialog: grants the selected role", async (t) => {
     const alice = await client("alice")
     const page = await open(t, await client("diana"), "/user/alice")
     await page.locator(".user-opt-icon").last().click()

@@ -23,7 +23,7 @@ export const publish = async (t: Context, multiple = false) => {
 
 export const checkPages = async (api: Client, postID: string, pages: Buffer[]) => {
     const {images} = await api.get("post?postID=" + postID)
-    assert.deepEqual(images.map(image => image.order), pages.map((_, i) => i + 1))
+    assert.deepEqual(images.map((image) => image.order), pages.map((_, i) => i + 1))
     for (const [index, image] of images.entries()) {
         const path = `/${image.type}/${postID}-${image.order}-${image.filename}?hash=${image.pixelHash}`
         assert.deepEqual((await api.get(path)).bytes, pages[index])

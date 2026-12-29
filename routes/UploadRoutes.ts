@@ -81,7 +81,7 @@ const populateChunkBytes = async (username: string, originalChunks: ImageChunk[]
         referenceChunk = cacheChunks?.find((c) => c.index === chunk.index)
       } else {
         let item = imageChunks.get(chunkKey(username, chunk.fileID))
-        referenceChunk = item?.chunks.find(c => c.index === chunk.index)
+        referenceChunk = item?.chunks.find((c) => c.index === chunk.index)
       }
       if (referenceChunk?.username !== username || !referenceChunk.bytes?.length) {
         return `Missing image chunk ${chunk.index} for ${chunk.name}.`

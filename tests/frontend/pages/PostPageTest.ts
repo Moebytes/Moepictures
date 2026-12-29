@@ -11,7 +11,7 @@ import {png, upload} from "../../Uploads.ts"
 import {open} from "../Browser.ts"
 import {revertPreview} from "../History.ts"
 
-test("PostPage: restores the previewed image and title", async t => {
+test("PostPage: restores the previewed image and title", async (t) => {
     const {admin, postID} = await publish(t)
     await admin.put("post/edit", {...await upload(admin, second), postID, source: {title: "Summer"}})
     const [, original] = await admin.get("post/history?postID=" + postID)

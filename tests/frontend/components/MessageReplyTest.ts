@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base} from "../../Helpers.ts"
 import {message, open} from "../Browser.ts"
 
-test("MessageReply: edits the selected reply", async t => {
+test("MessageReply: edits the selected reply", async (t) => {
     const {alice, bob, messageID} = await message()
     await bob.post("message/reply", {messageID, content: "Try watercolor.", r18: false})
     const path = "message/replies?messageID=" + messageID

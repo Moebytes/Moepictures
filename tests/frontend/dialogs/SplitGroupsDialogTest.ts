@@ -11,7 +11,7 @@ import {publish, checkPages, second} from "../../backend/Media.ts"
 import {png} from "../../Uploads.ts"
 import {submit, postAction} from "../Dialog.ts"
 
-test("SplitGroupsDialog: moves the selected image into a group", async t => {
+test("SplitGroupsDialog: moves the selected image into a group", async (t) => {
     const {admin, postID} = await publish(t, true)
     t.mock.method(services.sources, "sourceLookup", async () => ({
         rating: "cute", source: {source: "https://example.org/art/123", title: "Flowers"}

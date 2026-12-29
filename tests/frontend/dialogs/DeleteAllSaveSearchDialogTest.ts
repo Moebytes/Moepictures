@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client} from "../../Helpers.ts"
 import {submit, saveSearches} from "../Dialog.ts"
 
-test("DeleteAllSaveSearchDialog: clears every saved query", async t => {
+test("DeleteAllSaveSearchDialog: clears every saved query", async (t) => {
     const premium = await client("claire")
     await premium.post("user/savesearch", {name: "flowers", tags: "rose"})
     await premium.post("user/savesearch", {name: "sky", tags: "clouds"})

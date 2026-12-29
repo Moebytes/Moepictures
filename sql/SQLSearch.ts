@@ -502,7 +502,7 @@ export default class SQLSearch {
 
     /** Get posts. */
     public static posts = async (postIDs?: string[]) => {
-        postIDs = postIDs?.filter(id => String(id) !== "undefined")
+        postIDs = postIDs?.filter((id) => String(id) !== "undefined")
         if (!postIDs?.length) return []
         const query: QueryConfig = {
         text: functions.multiTrim(/*sql*/`

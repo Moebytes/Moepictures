@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {submitData, postAction} from "../Dialog.ts"
 
-test("SourceEditDialog: submits numeric counts and source lists", async t => {
+test("SourceEditDialog: submits numeric counts and source lists", async (t) => {
     const {admin, postID} = await publish(t)
     const page = await postAction(t, admin, postID, "Source Edit")
     const fields = page.locator(".dialog-input-small")
@@ -30,7 +30,7 @@ test("SourceEditDialog: submits numeric counts and source lists", async t => {
     assert.equal(prior.title, "Garden")
 })
 
-test("SourceEditDialog: sends proposed edits to moderation", async t => {
+test("SourceEditDialog: sends proposed edits to moderation", async (t) => {
     const {admin, postID} = await publish(t)
     const page = await postAction(t, await client("bob"), postID, "Source Edit")
     const reason = "Correct original title"

@@ -10,7 +10,7 @@ import {publish, checkPages, second} from "../../backend/Media.ts"
 import {png} from "../../Uploads.ts"
 import {submit, postAction} from "../Dialog.ts"
 
-test("JoinPostDialog: joins child images in order", async t => {
+test("JoinPostDialog: joins child images in order", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
     const page = await postAction(t, admin, postID, "Join Child Posts")

@@ -154,8 +154,8 @@ const BulkTagEditDialog: React.FunctionComponent = (props) => {
                     }
                 }
                 const tagSet = new Set(tagData)
-                toAppend.forEach(tag => tagSet.add(tag))
-                toRemove.forEach(tag => tagSet.delete(tag))
+                toAppend.forEach((tag) => tagSet.add(tag))
+                toRemove.forEach((tag) => tagSet.delete(tag))
                 tagData = Array.from(tagSet)
 
                 const data = {

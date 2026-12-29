@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base} from "../../Helpers.ts"
 import {message, open} from "../Browser.ts"
 
-test("MessageRow: toggles unread status from the inbox", async t => {
+test("MessageRow: toggles unread status from the inbox", async (t) => {
     const {bob, messageID} = await message()
     const page = await open(t, bob, "/mail", "search/messages")
     const row = page.locator(".message").filter({hasText: "Spring drawing"})

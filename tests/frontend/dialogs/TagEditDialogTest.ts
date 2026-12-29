@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {publish} from "../../backend/Media.ts"
 import {submitData, postAction} from "../Dialog.ts"
 
-test("TagEditDialog: separates tag groups and character tags", async t => {
+test("TagEditDialog: separates tag groups and character tags", async (t) => {
     const {admin, postID} = await publish(t)
     const page = await postAction(t, admin, postID, "Tag Edit")
     await page.locator(".dialog-input.character-tag-color").fill("flora")

@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("SendMessageDialog: delivers to multiple recipients", async t => {
+test("SendMessageDialog: delivers to multiple recipients", async (t) => {
     const page = await open(t, await client("alice"), "/user/bob")
     await page.locator(".user-opt-icon").first().click()
     const title = "Spring drawing"

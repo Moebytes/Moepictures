@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base, client, mail} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("ResetPasswordPage: redeems the emailed token", async t => {
+test("ResetPasswordPage: redeems the emailed token", async (t) => {
     const guest = await client()
     await guest.post("user/forgotpassword", {email: "alice@example.org", captchaResponse: await guest.captcha()})
     const template = mail.mock.calls[0].arguments[2]

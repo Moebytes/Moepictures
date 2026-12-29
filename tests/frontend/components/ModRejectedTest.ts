@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {queue} from "../../backend/Media.ts"
 import {review} from "../Moderation.ts"
 
-test("ModRejected: restores a rejected upload", async t => {
+test("ModRejected: restores a rejected upload", async (t) => {
     const {alice, postID} = await queue(t)
     const admin = await client("diana")
     await admin.post("post/reject", {postID})

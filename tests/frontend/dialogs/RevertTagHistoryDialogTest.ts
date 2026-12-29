@@ -11,7 +11,7 @@ import {png} from "../../Uploads.ts"
 import {open, revert} from "../Browser.ts"
 import sharp from "sharp"
 
-test("RevertTagHistoryDialog: restores the previous image", async t => {
+test("RevertTagHistoryDialog: restores the previous image", async (t) => {
     const admin = await client("diana")
     await post(["iris"])
     await rows(`UPDATE tags SET creator='alice', "createDate"=now(), image='iris.png', "imageHash"=$1 WHERE tag='iris'`, services.util.md5(png))

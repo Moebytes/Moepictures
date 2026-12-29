@@ -10,7 +10,7 @@ import {client, post, one, services} from "../../Helpers.ts"
 import {png} from "../../Uploads.ts"
 import {review} from "../Moderation.ts"
 
-test("ModNotes: applies the translation to the original", async t => {
+test("ModNotes: applies the translation to the original", async (t) => {
     const admin = await client("diana")
     const alice = await client("alice")
     await post()

@@ -10,7 +10,7 @@ import {base, client} from "../../Helpers.ts"
 import {queue} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("MobileInfo: approves the viewed submission", async t => {
+test("MobileInfo: approves the viewed submission", async (t) => {
     const {alice, postID} = await queue(t)
     const page = await open(t, await client("diana"), "/unverified/post/" + postID, "post/unverified", undefined, 390)
     const [response] = await Promise.all([

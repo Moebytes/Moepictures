@@ -11,7 +11,7 @@ import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("FavGroupDialog: adds the current post to a private collection", async t => {
+test("FavGroupDialog: adds the current post to a private collection", async (t) => {
     const {postID} = await publish(t)
     const owner = await client("claire")
     const page = await open(t, owner, "/post/" + postID + "/garden", "favorite")

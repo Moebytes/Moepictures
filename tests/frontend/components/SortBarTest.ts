@@ -10,7 +10,7 @@ import {base, client} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("SortBar: favorites the grid selection", async t => {
+test("SortBar: favorites the grid selection", async (t) => {
     const {postID} = await publish(t)
     const alice = await client("alice")
     const page = await open(t, alice, "/posts", "search/posts")

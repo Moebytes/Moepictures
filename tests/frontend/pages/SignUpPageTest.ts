@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base, one, password} from "../../Helpers.ts"
 import {accountForm} from "../Browser.ts"
 
-test("SignUpPage: submits email and username", async t => {
+test("SignUpPage: submits email and username", async (t) => {
     const {page, captcha} = await accountForm(t, "/signup")
     await page.locator("input.sitepage-input").nth(0).fill("violet@example.org")
     await page.locator("input.sitepage-input").nth(1).fill("Violet")

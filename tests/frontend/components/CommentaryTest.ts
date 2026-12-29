@@ -10,7 +10,7 @@ import {base, rows, services} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("Commentary: sends the original text for translation", async t => {
+test("Commentary: sends the original text for translation", async (t) => {
     const {admin, postID} = await publish(t)
     const text = "バラの花"
     await rows('UPDATE posts SET commentary = $1 WHERE "postID" = $2', text, postID)

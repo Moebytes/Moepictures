@@ -10,7 +10,7 @@ import {publish, checkPages, second} from "../../backend/Media.ts"
 import {png} from "../../Uploads.ts"
 import {submit, postAction} from "../Dialog.ts"
 
-test("JoinGroupsDialog: merges all grouped pages", async t => {
+test("JoinGroupsDialog: merges all grouped pages", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
     const [child] = await admin.get("post/children?postID=" + postID)

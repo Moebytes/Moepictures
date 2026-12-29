@@ -92,7 +92,7 @@ export default class UtilFunctions {
 
     public static removeDuplicates = <T>(array: T[]) => {
         const set = new Set<string>()
-        return array.filter(item => {
+        return array.filter((item) => {
             const serialized = JSON.stringify(item)
             if (set.has(serialized)) {
                 return false
@@ -235,7 +235,7 @@ export default class UtilFunctions {
 
     public static cleanArray = <T>(arr?: T[]) => {
         if (!arr) return []
-        return arr.filter(item => item && (typeof item !== "object" || Object.keys(item).length > 0))
+        return arr.filter((item) => item && (typeof item !== "object" || Object.keys(item).length > 0))
     }
 
     public static numberArray = (max: number, spacing: number) => {

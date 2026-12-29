@@ -26,13 +26,13 @@ const successful = new Set<string>()
 const redirected = new Set<string>()
 const checked = new Set<string>()
 
-afterEach(async t => {
+afterEach(async (t) => {
     const endpoint = t.name.split(": ")[0]
     if (endpoint === "Database") return
     assert.ok(routes.has(endpoint), "Unknown route " + endpoint)
     const statuses = currentRequests.get(endpoint)
     assert.ok(statuses, "Missing request for " + endpoint)
-    if (statuses.some(status => status >= 200 && status < 300)) successful.add(endpoint)
+    if (statuses.some((status) => status >= 200 && status < 300)) successful.add(endpoint)
     if (redirects.has(endpoint) && statuses.includes(302)) redirected.add(endpoint)
 
     // Check CSRF on the named route once, even for routes with a separate body parser.
@@ -47,7 +47,7 @@ afterEach(async t => {
 after(() => {
     const covered = new Set([...successful, ...redirected])
     console.log(`API routes exercised: ${covered.size}/${routes.size}. 2xx responses: ${successful.size}. Verified redirects: ${redirected.size}.`)
-    if (!process.execArgv.some(arg => arg.startsWith("--test-name-pattern"))) {
-        assert.deepEqual([...routes].filter(route => !covered.has(route)), [], "Missing a successful dedicated route test")
+    if (!process.execArgv.some((arg) => arg.startsWith("--test-name-pattern"))) {
+        assert.deepEqual([...routes].filter((route) => !covered.has(route)), [], "Missing a successful dedicated route test")
     }
 })

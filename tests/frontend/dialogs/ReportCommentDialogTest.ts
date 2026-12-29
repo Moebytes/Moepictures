@@ -10,7 +10,7 @@ import {base, client} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("ReportCommentDialog: reports the selected comment", async t => {
+test("ReportCommentDialog: reports the selected comment", async (t) => {
     const {admin, postID} = await publish(t)
     await admin.post("comment/create", {postID, comment: "Lovely garden"})
     const [{commentID}] = await admin.get("post/comments?postID=" + postID)

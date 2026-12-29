@@ -10,14 +10,14 @@ import {client} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {submit, postAction} from "../Dialog.ts"
 
-test("DeletePostDialog: moves the post to the bin", async t => {
+test("DeletePostDialog: moves the post to the bin", async (t) => {
     const {admin, postID} = await publish(t)
     const page = await postAction(t, admin, postID, "Delete")
     await submit(page, "DELETE", "post/delete", {postID})
     assert.equal((await admin.get("post?postID=" + postID)).deleted, true)
 })
 
-test("DeletePostDialog: requests removal without deleting", async t => {
+test("DeletePostDialog: requests removal without deleting", async (t) => {
     const {admin, postID} = await publish(t)
     const bob = await client("bob")
     const page = await postAction(t, bob, postID, "Delete")

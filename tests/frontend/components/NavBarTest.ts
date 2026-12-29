@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base, client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("NavBar: signs out the current session", async t => {
+test("NavBar: signs out the current session", async (t) => {
     const alice = await client("alice")
     const page = await open(t, alice, "/posts", "search/posts", undefined, 390)
     await page.locator(".titlebar-hamburger").click()

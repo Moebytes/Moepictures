@@ -13,7 +13,7 @@ import {open} from "./Browser.ts"
 export const confirmHistory = async (page: Page, action: string, endpoint: string, button = "Yes") => {
     await page.locator(".historyrow-options-container").filter({hasText: new RegExp("^" + action + "$")}).last().click()
     const [response] = await Promise.all([
-        page.waitForResponse(r => new URL(r.url()).pathname === "/api/" + endpoint),
+        page.waitForResponse((r) => new URL(r.url()).pathname === "/api/" + endpoint),
         page.getByRole("button", {name: button, exact: true}).click()
     ])
     assert.equal(response.status(), 200, await response.text())
@@ -29,13 +29,13 @@ export const deleteRevision = async (page: Page, admin: Client, entity: string, 
     assert.equal(request.method(), "DELETE")
     assert.deepEqual(Object.fromEntries(new URL(request.url()).searchParams), {...params, historyID: revisions[1].historyID})
     const remaining: {historyID: string}[] = await admin.get(path)
-    assert.deepEqual(remaining.map(row => row.historyID), [revisions[0].historyID])
+    assert.deepEqual(remaining.map((row) => row.historyID), [revisions[0].historyID])
 }
 
 export const searchUserHistory = async (t: Context, entity: string, excluded: string[]) => {
     const endpoint = entity + "/history"
     const path = "/user/alice/" + endpoint + "?query=spring%20garden"
-    const page = await open(t, await client("diana"), path, endpoint, request => {
+    const page = await open(t, await client("diana"), path, endpoint, (request) => {
         const params = new URL(request.url()).searchParams
         assert.equal(params.get("username"), "alice")
         assert.equal(params.get("query"), "spring garden")
@@ -43,15 +43,15 @@ export const searchUserHistory = async (t: Context, entity: string, excluded: st
     })
     // Allow the empty result handler to run before checking for invalid fallback requests.
     await page.locator(".history-page .loading-spinner").waitFor({state: "hidden"})
-    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
     const requests = await page.requests()
-    assert.ok(!requests.some(r => new URL(r.url()).pathname === "/api/" + entity), "Unexpected lookup without an ID")
+    assert.ok(!requests.some((r) => new URL(r.url()).pathname === "/api/" + entity), "Unexpected lookup without an ID")
 }
 
 export const revertPreview = async (page: Page, endpoint: string) => {
     await page.locator(".history-button").filter({hasText: "Revert"}).click()
     const [response] = await Promise.all([
-        page.waitForResponse(r => new URL(r.url()).pathname === "/api/" + endpoint && r.request().method() === "PUT"),
+        page.waitForResponse((r) => new URL(r.url()).pathname === "/api/" + endpoint && r.request().method() === "PUT"),
         page.getByRole("button", {name: "Yes", exact: true}).click()
     ])
     assert.equal(response.status(), 200, await response.text())

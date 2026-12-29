@@ -10,7 +10,7 @@ import {base} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("SourceFile: links the original attachment", async t => {
+test("SourceFile: links the original attachment", async (t) => {
     const {admin, postID} = await publish(t)
     const form = new FormData()
     form.set("postID", postID)

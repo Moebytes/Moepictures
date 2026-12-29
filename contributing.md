@@ -3,9 +3,6 @@
 If you want to contribute to my repository, I ask that you follow my code styling. If something doesn't appear in this guide then I have no specific preference 
 for it (but this may get updated in the future as needed).
 
-**0. No AI-generated code** \
-I can tell.
-
 **1. Naming Scheme** \
 Variables and functions use `camelCase`. Classes and interfaces use `PascalCase`. 
 
@@ -166,7 +163,7 @@ for (let i = 0; i < a.length; i++) {
   a[i] += 5
 }
 // ✓ Good
-a = a.map(x => x + 5)
+a = a.map((x) => x + 5)
 ```
 
 **15. Use index signature over record type** \
@@ -177,4 +174,14 @@ Prefer index signature over Record.
 let x = {} as Record<string, number>
 // ✓ Good
 let x = {} as {[key: string]: number}
+```
+
+**16. Use parentheses on inline arrow function parameters** \
+Always put parentheses on the parameters of inline arrow functions.
+
+```ts
+// x Bad
+x.map(test => test.name)
+// ✓ Good
+x.map((test) => test.name)
 ```

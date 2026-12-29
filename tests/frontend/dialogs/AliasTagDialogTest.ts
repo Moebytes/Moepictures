@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client, post} from "../../Helpers.ts"
 import {submit, tagAction} from "../Dialog.ts"
 
-test("AliasTagDialog: merges the source into the target", async t => {
+test("AliasTagDialog: merges the source into the target", async (t) => {
     const admin = await client("diana")
     const postID = await post(["rose"])
     await post(["flower"])
@@ -19,7 +19,7 @@ test("AliasTagDialog: merges the source into the target", async t => {
     assert.deepEqual((await admin.get("post?postID=" + postID)).tags, ["flower"])
 })
 
-test("AliasTagDialog: submits an alias for review", async t => {
+test("AliasTagDialog: submits an alias for review", async (t) => {
     await post(["rose", "flower"])
     const page = await tagAction(t, await client("alice"), "Alias")
     const reason = "Duplicate spelling"

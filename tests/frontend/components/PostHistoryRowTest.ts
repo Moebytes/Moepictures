@@ -12,7 +12,7 @@ import {deleteRevision} from "../History.ts"
 import {open, revert} from "../Browser.ts"
 import sharp from "sharp"
 
-test("PostHistoryRow: uses quick edit for title changes", async t => {
+test("PostHistoryRow: uses quick edit for title changes", async (t) => {
     const admin = await client("diana")
     const postID = await post()
     await services.files.uploadFile(`image/${postID}-1-flower.png`, png, false)
@@ -24,7 +24,7 @@ test("PostHistoryRow: uses quick edit for title changes", async t => {
     assert.equal((await admin.get("post?postID=" + postID)).title, "Spring")
 })
 
-test("PostHistoryRow: keeps the JPEG upscale separate", async t => {
+test("PostHistoryRow: keeps the JPEG upscale separate", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     const body = await upload(admin)
@@ -45,7 +45,7 @@ test("PostHistoryRow: keeps the JPEG upscale separate", async t => {
     assert.deepEqual((await admin.get(url)).bytes, jpeg)
 })
 
-test("PostHistoryRow: deletes only the older revision", async t => {
+test("PostHistoryRow: deletes only the older revision", async (t) => {
     const admin = await client("diana")
     const postID = await post()
     await services.files.uploadFile(`image/${postID}-1-flower.png`, png, false)

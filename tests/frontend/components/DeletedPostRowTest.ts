@@ -10,7 +10,7 @@ import {client, post, rows} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {confirmHistory} from "../History.ts"
 
-test("DeletedPostRow: restores the selected post", async t => {
+test("DeletedPostRow: restores the selected post", async (t) => {
     const admin = await client("diana")
     const postID = await post()
     await admin.delete("post/delete?postID=" + postID)
@@ -21,7 +21,7 @@ test("DeletedPostRow: restores the selected post", async t => {
     assert.equal((await admin.get("post?postID=" + postID)).postID, postID)
 })
 
-test("DeletedPostRow: permanently deletes the selected post", async t => {
+test("DeletedPostRow: permanently deletes the selected post", async (t) => {
     const admin = await client("diana")
     const postID = await post()
     await admin.delete("post/delete?postID=" + postID)

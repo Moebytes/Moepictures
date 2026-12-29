@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client, base} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("CookieBanner: persists consent", async t => {
+test("CookieBanner: persists consent", async (t) => {
     const guest = await client()
     const page = await open(t, guest, "/posts")
     const [response] = await Promise.all([

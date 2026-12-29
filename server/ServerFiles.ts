@@ -64,7 +64,7 @@ export default class ServerFiles {
             let folders = fs.readdirSync(historyFolder).filter((f) => f !== ".DS_Store").sort(new Intl.Collator(undefined, {numeric: true, sensitivity: "base"}).compare)
             if (!folders.length) return defaultBuffer
             let firstHistory = `${historyFolder}/${folders[0]}`
-            let files = fs.readdirSync(firstHistory).filter(f => f !== ".DS_Store").sort(new Intl.Collator(undefined, {numeric: true, sensitivity: "base"}).compare)
+            let files = fs.readdirSync(firstHistory).filter((f) => f !== ".DS_Store").sort(new Intl.Collator(undefined, {numeric: true, sensitivity: "base"}).compare)
             if (!files.length) return defaultBuffer
             return this.readLocalFile(folder, `${firstHistory}/${files[0]}`)
         } else {
@@ -79,7 +79,7 @@ export default class ServerFiles {
                     let body = undefined as Buffer | Uint8Array | undefined
                     if (publicBucket) {
                         body = await axios.get(functions.util.appendURLParams(`${publicBucket}/${encodeURIComponent(testKey)}`, 
-                        {hash: pixelHash}), {responseType: "arraybuffer"}).then(r => r.data)
+                        {hash: pixelHash}), {responseType: "arraybuffer"}).then((r) => r.data)
                     } else {
                         body = await s3.getObject({Key: decodeURIComponent(testKey), Bucket: bucket}).then((r) => r.Body?.transformToByteArray())
                     }

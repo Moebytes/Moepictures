@@ -235,7 +235,7 @@ const matchesImageKey = (key: string, image: Image) => {
   if (folder.replace(/-upscaled$/, "") !== image.type) return false
   if (filename === image.thumbnail) return true
   return [image.filename, image.upscaledFilename]
-    .some(name => name && filename === `${image.postID}-${image.order}-${name}`)
+    .some((name) => name && filename === `${image.postID}-${image.order}-${name}`)
 }
 
 for (let i = 0; i < folders.length; i++) {

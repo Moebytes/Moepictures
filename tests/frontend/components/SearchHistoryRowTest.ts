@@ -10,7 +10,7 @@ import {client, post} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {confirmHistory} from "../History.ts"
 
-test("SearchHistoryRow: deletes one view", async t => {
+test("SearchHistoryRow: deletes one view", async (t) => {
     const premium = await client("claire")
     const postID = await post()
     await premium.post("post/view", {postID})

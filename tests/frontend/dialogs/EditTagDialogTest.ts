@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client, post} from "../../Helpers.ts"
 import {submitData, tagAction} from "../Dialog.ts"
 
-test("EditTagDialog: saves aliases and the edit reason", async t => {
+test("EditTagDialog: saves aliases and the edit reason", async (t) => {
     const admin = await client("diana")
     await post(["rose"])
     const page = await tagAction(t, admin, "Edit")

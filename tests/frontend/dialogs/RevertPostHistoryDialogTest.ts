@@ -11,7 +11,7 @@ import {png, upload} from "../../Uploads.ts"
 import {open, revert} from "../Browser.ts"
 import sharp from "sharp"
 
-test("RevertPostHistoryDialog: restores archived image bytes", async t => {
+test("RevertPostHistoryDialog: restores archived image bytes", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     await admin.post("post/upload", await upload(admin))

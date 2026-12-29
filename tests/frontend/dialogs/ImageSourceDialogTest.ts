@@ -11,7 +11,7 @@ import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("ImageSourceDialog: records links on the second image", async t => {
+test("ImageSourceDialog: records links on the second image", async (t) => {
     const {admin, postID} = await publish(t, true)
     const {images} = await admin.get("post?postID=" + postID)
     const page = await open(t, admin, "/post/" + postID + "/garden?order=2", "favorite")
@@ -29,7 +29,7 @@ test("ImageSourceDialog: records links on the second image", async t => {
     assert.deepEqual(previous.imageLinks, {})
 })
 
-test("ImageSourceDialog: preserves other pages in a source request", async t => {
+test("ImageSourceDialog: preserves other pages in a source request", async (t) => {
     const {admin, postID} = await publish(t, true)
     const {images} = await admin.get("post?postID=" + postID)
     const first = {altSource: "https://example.org/one", directLink: "https://example.org/one.png"}
@@ -47,6 +47,6 @@ test("ImageSourceDialog: preserves other pages in a source request", async t => 
     const [pending] = await admin.get("post-edits/list/unverified")
     assert.equal(pending.originalID, postID)
     const proposed = await admin.get("post/unverified?postID=" + pending.postID)
-    assert.deepEqual(proposed.images.map(image => image.directLink), [first.directLink, directLink])
-    assert.deepEqual(proposed.images.map(image => image.altSource), [first.altSource, altSource])
+    assert.deepEqual(proposed.images.map((image) => image.directLink), [first.directLink, directLink])
+    assert.deepEqual(proposed.images.map((image) => image.altSource), [first.altSource, altSource])
 })

@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("BanDialog: applies the duration and selected cleanup options", async t => {
+test("BanDialog: applies the duration and selected cleanup options", async (t) => {
     const alice = await client("alice")
     const admin = await client("diana")
     const page = await open(t, admin, "/user/alice")

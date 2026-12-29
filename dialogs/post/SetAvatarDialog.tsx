@@ -19,7 +19,7 @@ import "../dialog.less"
 const preventScroll = (event: Event) => event.preventDefault()
 
 const SetAvatarDialog: React.FunctionComponent = (props) => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {theme, siteHue, siteSaturation, siteLightness, i18n} = useThemeSelector()
     const {setEnableDrag} = useInteractionActions()
     const {mobile} = useLayoutSelector()

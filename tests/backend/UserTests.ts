@@ -70,7 +70,7 @@ test("POST /api/user/logout-sessions: keeps the current session", async () => {
     await first.post("user/logout-sessions")
     assert.equal((await first.session()).username, "alice")
     await second.get("user/session", 401)
-    assert.deepEqual((await rows('SELECT type FROM "login history" ORDER BY "loginID"')).map(r => r.type),
+    assert.deepEqual((await rows('SELECT type FROM "login history" ORDER BY "loginID"')).map((r) => r.type),
         ["login", "login failed", "login"])
 })
 
@@ -169,7 +169,7 @@ test("POST /api/user/ban: blocks writes and sends a notice", async () => {
     assert.equal(await alice.post("thread/create", {}, 403), "You are banned")
     await admin.post("user/unban", {username: "alice"})
     assert.equal((await alice.session()).banned, false)
-    assert.deepEqual((await rows('SELECT title FROM messages ORDER BY "messageID"')).map(r => r.title),
+    assert.deepEqual((await rows('SELECT title FROM messages ORDER BY "messageID"')).map((r) => r.title),
         ["Notice: You were banned", "Notice: You were unbanned"])
 })
 
@@ -289,7 +289,7 @@ test("POST /api/user/ban: deduplicates note reversions", async () => {
     assert.deepEqual(await admin.get(path), history)
 })
 
-test("POST /api/user/pfp: stores the avatar", async t => {
+test("POST /api/user/pfp: stores the avatar", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const alice = await client("alice")
     await alice.post("user/pfp", {bytes: [...png]}, 201)
@@ -298,7 +298,7 @@ test("POST /api/user/pfp: stores the avatar", async t => {
     assert.deepEqual((await alice.get("/pfp/alice.png")).bytes, png)
 })
 
-test("DELETE /api/user/pfp: removes the avatar", async t => {
+test("DELETE /api/user/pfp: removes the avatar", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const alice = await client("alice")
     await alice.post("user/pfp", {bytes: [...png]}, 201)

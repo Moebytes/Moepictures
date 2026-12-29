@@ -28,7 +28,7 @@ import AnchoredPopup from "../../ui/AnchoredPopup"
 import "./styles/postmodel.less"
 
 const PostLive2D = forwardRef<PostWrapperRef, PostWrapperProps>((props, parentRef) => {
-    const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+    const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
     const {session} = useSessionSelector()
     const {disableZoom, paused} = usePlaybackSelector()
     const {setDisableZoom, setPaused} = usePlaybackActions()

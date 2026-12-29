@@ -10,7 +10,7 @@ import {client, post} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("MassImplyDialog: applies a wildcard to matching posts", async t => {
+test("MassImplyDialog: applies a wildcard to matching posts", async (t) => {
     const admin = await client("diana")
     const match = await post(["red-rose"])
     const other = await post(["white-rose"])

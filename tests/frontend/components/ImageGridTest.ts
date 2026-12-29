@@ -9,9 +9,9 @@ import {test} from "../../Test.ts"
 import {client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("ImageGrid: sends a tag search with exclusions", async t => {
+test("ImageGrid: sends a tag search with exclusions", async (t) => {
     const premium = await client("claire")
-    await open(t, premium, "/posts?query=garden%20-rose", "search/posts", request => {
+    await open(t, premium, "/posts?query=garden%20-rose", "search/posts", (request) => {
         const params = new URL(request.url()).searchParams
         assert.equal(params.get("query"), "garden -rose")
         assert.equal(params.get("rating"), "all")

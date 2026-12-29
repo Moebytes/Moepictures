@@ -116,7 +116,7 @@ const UserProfilePage: React.FunctionComponent = () => {
         let rating = functions.post.isR18(ratingType) ? functions.r18() : "all"
         const result = await functions.http.get("/api/user/uploads", {limit, rating, offset}, session, setSessionFlag)
         const images = result.map((p) => functions.link.getThumbnailLink(p.images[0], "tiny", session, mobile))
-        setUploads(prev => [...prev, ...result])
+        setUploads((prev) => [...prev, ...result])
         setAppendUploadImages(images)
     }
 
@@ -133,7 +133,7 @@ const UserProfilePage: React.FunctionComponent = () => {
         let rating = functions.post.isR18(ratingType) ? functions.r18() : "all"
         const result = await functions.http.get("/api/user/favorites", {limit, rating, offset}, session, setSessionFlag)
         const images = result.map((f) => functions.link.getThumbnailLink(f.images[0], "tiny", session, mobile))
-        setFavorites(prev => [...prev, ...result])
+        setFavorites((prev) => [...prev, ...result])
         setAppendFavoriteImages(images)
     }
 

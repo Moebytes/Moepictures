@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {publish} from "../../backend/Media.ts"
 import {submit, postAction} from "../Dialog.ts"
 
-test("GroupDialog: adds the current post to a named group", async t => {
+test("GroupDialog: adds the current post to a named group", async (t) => {
     const {admin, postID} = await publish(t)
     const page = await postAction(t, admin, postID, "Add to Group")
     await page.locator(".dialog-input-taller").fill("Flowers")

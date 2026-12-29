@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client, base, password} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("ChangePasswordPage: submits both passwords", async t => {
+test("ChangePasswordPage: submits both passwords", async (t) => {
     const page = await open(t, await client("alice"), "/change-password")
     const inputs = page.locator("input.sitepage-pass-input")
     const newPassword = "New-password-4455"

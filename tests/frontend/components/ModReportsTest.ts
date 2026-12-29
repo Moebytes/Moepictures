@@ -9,7 +9,7 @@ import assert from "assert/strict"
 import {base, client, post} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("ModReports: approves a comment report", async t => {
+test("ModReports: approves a comment report", async (t) => {
     const alice = await client("alice")
     const bob = await client("bob")
     await post()

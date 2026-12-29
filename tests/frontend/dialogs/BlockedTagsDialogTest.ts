@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("BlockedTagsDialog: blocks multiple tags and removes one", async t => {
+test("BlockedTagsDialog: blocks multiple tags and removes one", async (t) => {
     const admin = await client("diana")
     const page = await open(t, admin, "/tags", "search/tags")
     await page.getByRole("button", {name: "＋"}).click()

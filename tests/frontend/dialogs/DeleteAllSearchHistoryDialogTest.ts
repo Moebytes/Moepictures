@@ -9,13 +9,13 @@ import {test} from "../../Test.ts"
 import {client, post} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 
-test("DeleteAllSearchHistoryDialog: clears all viewed posts", async t => {
+test("DeleteAllSearchHistoryDialog: clears all viewed posts", async (t) => {
     const premium = await client("claire")
     for (const postID of [await post(), await post()]) await premium.post("post/view", {postID})
     const page = await open(t, premium, "/history?type=search", "user/history")
     await page.getByText("Delete All", {exact: true}).click()
     const [response] = await Promise.all([
-        page.waitForResponse(r => new URL(r.url()).pathname === "/api/user/history/delete"),
+        page.waitForResponse((r) => new URL(r.url()).pathname === "/api/user/history/delete"),
         page.getByRole("button", {name: "Yes", exact: true}).click()
     ])
     assert.equal(response.status(), 200)

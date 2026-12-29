@@ -11,7 +11,7 @@ import {garden} from "../Moderation.ts"
 import {open} from "../Browser.ts"
 import {revertPreview} from "../History.ts"
 
-test("GroupPage: restores the previewed group name", async t => {
+test("GroupPage: restores the previewed group name", async (t) => {
     const postID = await garden()
     const admin = await client("diana")
     await admin.put("group/edit", {slug: "garden", name: "Summer", description: "Renamed"})
@@ -20,5 +20,5 @@ test("GroupPage: restores the previewed group name", async t => {
     const body = await revertPreview(page, "group/edit")
     assert.equal(body.slug, "summer")
     assert.equal(body.name, "Garden")
-    assert.deepEqual((await admin.get("group?name=garden")).posts.map(p => p.postID), [postID])
+    assert.deepEqual((await admin.get("group?name=garden")).posts.map((p) => p.postID), [postID])
 })

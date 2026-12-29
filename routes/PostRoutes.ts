@@ -740,8 +740,8 @@ const PostRoutes = (app: Express) => {
         
                 let oldTagsSet = new Set<string>(post.tags)
                 let newTagsSet = new Set<string>([...artists, ...characters, ...series, ...tags])
-                addedTags = [...newTagsSet].filter(tag => !oldTagsSet.has(tag)).filter(Boolean)
-                removedTags = [...oldTagsSet].filter(tag => !newTagsSet.has(tag)).filter(Boolean)
+                addedTags = [...newTagsSet].filter((tag) => !oldTagsSet.has(tag)).filter(Boolean)
+                removedTags = [...oldTagsSet].filter((tag) => !newTagsSet.has(tag)).filter(Boolean)
 
                 let bulkTagUpdate = [] as BulkTag[]
                 let tagObjectMapping = await serverFunctions.tags.tagMap()

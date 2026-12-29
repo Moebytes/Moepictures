@@ -66,16 +66,16 @@ test("POST /api/misc/proxy-images: requires a source URL", async () => {
     assert.ok("publicKey" in await guest.post("server-key"))
 })
 
-test("POST /api/misc/translate: keeps word order", async t => {
+test("POST /api/misc/translate: keeps word order", async (t) => {
     const guest = await client()
-    const translate = t.mock.method(services.util, "deepLTranslate", async word => word === "バラ" ? "rose" : "flower")
+    const translate = t.mock.method(services.util, "deepLTranslate", async (word) => word === "バラ" ? "rose" : "flower")
     await guest.post("misc/translate", [], 400)
     const words = ["バラ", "花"]
     assert.deepEqual(await guest.post("misc/translate", words), ["rose", "flower"])
-    assert.deepEqual(translate.mock.calls.map(call => call.arguments[0]), words)
+    assert.deepEqual(translate.mock.calls.map((call) => call.arguments[0]), words)
 })
 
-test("GET /api/misc/redirect: resolves relative links", async t => {
+test("GET /api/misc/redirect: resolves relative links", async (t) => {
     const guest = await client()
     t.mock.method(dns, "lookup", async () => [{address: "203.0.113.1", family: 4}])
     const send = t.mock.method(services.http as unknown as {sendPinned: (url: URL, addresses: unknown, method: string) => Promise<unknown>}, "sendPinned", async (url: URL, _addresses: unknown, method: string) => {
@@ -85,10 +85,10 @@ test("GET /api/misc/redirect: resolves relative links", async t => {
     })
     const old = new URL("old", imageURL).href
     assert.equal(await guest.get("misc/redirect?url=" + encodeURIComponent(old)), imageURL)
-    assert.deepEqual(send.mock.calls.map(call => call.arguments[0].href), [old, imageURL])
+    assert.deepEqual(send.mock.calls.map((call) => call.arguments[0].href), [old, imageURL])
 })
 
-test("POST /api/misc/sourcelookup: maps artwork and author data", async t => {
+test("POST /api/misc/sourcelookup: maps artwork and author data", async (t) => {
     const alice = await client("alice")
     const url = "https://www.pixiv.net/artworks/123456"
     t.mock.method(dns, "lookup", async () => [{address: "203.0.113.1", family: 4}])
@@ -96,21 +96,21 @@ test("POST /api/misc/sourcelookup: maps artwork and author data", async t => {
         user: {id: 1234, name: "Alice", profile_image_urls: {}}, x_restrict: 0, tags: [{name: "rose"}],
         create_date: "2025-04-01T00:00:00Z", total_bookmarks: 15, page_count: 1, tools: ["Pencil"],
         meta_pages: [], meta_single_page: {original_image_url: imageURL}}
-    t.mock.method(pixiv.illust, "get", async link => {
+    t.mock.method(pixiv.illust, "get", async (link) => {
         assert.equal(link, url)
         return structuredClone(illust)
     })
-    t.mock.method(pixiv.user, "webDetail", async id => {
+    t.mock.method(pixiv.user, "webDetail", async (id) => {
         assert.equal(id, 1234)
         return {social: {twitter: {url: "https://x.com/alice"}}}
     })
     t.mock.method(pixiv.util, "isAI", () => false)
     t.mock.method(services.http, "fetch", async () => Response.json([]))
-    t.mock.method(services.util, "imageBuffer", async link => {
+    t.mock.method(services.util, "imageBuffer", async (link) => {
         assert.equal(link, imageURL)
         return png
     })
-    t.mock.method(services.util, "deepLTranslate", async text => text)
+    t.mock.method(services.util, "deepLTranslate", async (text) => text)
     const result = await alice.post("misc/sourcelookup", {current, rating: "cute"})
     assert.equal(result.source.source, url)
     assert.equal(result.source.title, "Garden")
@@ -123,7 +123,7 @@ test("POST /api/misc/sourcelookup: maps artwork and author data", async t => {
     assert.deepEqual(result.sourceLinks, [{link: imageURL, hash}])
 })
 
-test("POST /api/misc/saucenao: filters and ranks matches", async t => {
+test("POST /api/misc/saucenao: filters and ranks matches", async (t) => {
     const guest = await client()
     const match = (similarity: number) => ({header: {similarity: String(similarity)}, data: {title: "Garden"}})
     t.mock.method(axios, "post", async (url, form) => {
@@ -134,10 +134,10 @@ test("POST /api/misc/saucenao: filters and ranks matches", async t => {
     assert.deepEqual(await guest.post("misc/saucenao", bytes), [match(95), match(78)])
 })
 
-test("POST /api/misc/taglookup: converts predicted tags", async t => {
+test("POST /api/misc/taglookup: converts predicted tags", async (t) => {
     const alice = await client("alice")
     await post(["blue-sky", "garden"])
-    t.mock.method(services.links, "revDanbooru", async input => {
+    t.mock.method(services.links, "revDanbooru", async (input) => {
         assert.deepEqual(input, bytes)
         return ""
     })
@@ -146,8 +146,8 @@ test("POST /api/misc/taglookup: converts predicted tags", async t => {
     assert.equal(tags.characters[0].tag, "iris")
     assert.ok(tags.tags.includes("blue-sky"))
     assert.ok(tags.tags.includes("upscaled"))
-    assert.ok(tags.newTags.some(t => t.tag === "chibi"))
-    assert.ok(!tags.newTags.some(t => t.tag === "blue-sky"))
+    assert.ok(tags.newTags.some((t) => t.tag === "chibi"))
+    assert.ok(!tags.newTags.some((t) => t.tag === "blue-sky"))
 })
 
 test("POST /api/misc/segmentate: returns a binary mask", async () => {
@@ -166,10 +166,10 @@ test("POST /api/misc/lineart: returns grayscale pixels", async () => {
     assert.deepEqual(lines.bytes, await sharp(png).greyscale().png().toBuffer())
 })
 
-test("POST /api/misc/proxy-images: returns image bytes", async t => {
+test("POST /api/misc/proxy-images: returns image bytes", async (t) => {
     const guest = await client()
     t.mock.method(dns, "lookup", async () => [{address: "203.0.113.1", family: 4}])
-    t.mock.method(services.http, "fetch", async url => {
+    t.mock.method(services.http, "fetch", async (url) => {
         assert.equal(url, imageURL)
         return new Response(png, {headers: {"content-type": "image/png"}})
     })
@@ -177,7 +177,7 @@ test("POST /api/misc/proxy-images: returns image bytes", async t => {
     assert.deepEqual(images, [png.toJSON()])
 })
 
-test("POST /api/misc/pixiv: loads an illustration", async t => {
+test("POST /api/misc/pixiv: loads an illustration", async (t) => {
     const guest = await client()
     const url = "https://www.pixiv.net/artworks/123456"
     const illust = {id: 123456, type: "illust", title: "Garden"}
@@ -187,7 +187,7 @@ test("POST /api/misc/pixiv: loads an illustration", async t => {
     assert.deepEqual(detail, {illust, ugoiraMetadata: null})
 })
 
-test("POST /api/misc/boorulinks: sorts by similarity", async t => {
+test("POST /api/misc/boorulinks: sorts by similarity", async (t) => {
     const guest = await client()
     const row = (link: string, percent: number) => `<div><a href="//${link}"></a><table><tr><td>${percent}% similarity</td></tr></table></div>`
     t.mock.method(axios, "post", async () => ({
@@ -196,7 +196,7 @@ test("POST /api/misc/boorulinks: sorts by similarity", async t => {
     assert.deepEqual(await guest.post("misc/boorulinks", {bytes}), ["https://konachan.com/post/show/12", "https://zerochan.net/8"])
 })
 
-test("POST /api/misc/revdanbooru: finds the original post", async t => {
+test("POST /api/misc/revdanbooru: finds the original post", async (t) => {
     const guest = await client()
     t.mock.method(axios, "post", async (url, form) => {
         assert.ok(form.getBuffer().includes(png))

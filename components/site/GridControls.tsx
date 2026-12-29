@@ -57,11 +57,11 @@ const GridControls = () => {
         <ScrollIcon className="grid-icon" onClick={() => setScroll(!scroll)}/> :
         <PagesIcon className="grid-icon" onClick={() => setScroll(!scroll)}/>}
         <SquareIcon className="grid-icon" onClick={() => cycleTiling()}/>
-        <SizeIcon className="grid-icon" ref={sizeRef} onClick={() => setSizeDropdown(prev => !prev)}/>
+        <SizeIcon className="grid-icon" ref={sizeRef} onClick={() => setSizeDropdown((prev) => !prev)}/>
         <AnchoredPopup anchorRef={sizeRef} active={sizeDropdown} placement="bottom"
             zIndex={850} className={`grid-dropdown ${sizeDropdown ? "" : "hide-grid-dropdown"}`}
             onClick={() => setSizeDropdown(false)}>
-            {sizes.map(size => (
+            {sizes.map((size) => (
                 <div key={size} className="grid-dropdown-row" onClick={() => setSizeType(size)}>
                     <span className="grid-dropdown-text">{i18n.sortbar.size[size]}</span>
                 </div>

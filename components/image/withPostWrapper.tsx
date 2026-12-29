@@ -123,7 +123,7 @@ export type PostWrapperProps = Props & AddonProps
 
 const withPostWrapper = (WrappedComponent: React.ForwardRefExoticComponent<PostWrapperProps & React.RefAttributes<PostWrapperRef>>) => {
     const PostWrapper: React.FunctionComponent<Props> = (props) => {
-        const [ignored, forceUpdate] = useReducer(x => x + 1, 0)
+        const [ignored, forceUpdate] = useReducer((x) => x + 1, 0)
         const {siteHue, siteSaturation, siteLightness, i18n} = useThemeSelector()
         const {enableDrag} = useInteractionSelector()
         const {setEnableDrag} = useInteractionActions()

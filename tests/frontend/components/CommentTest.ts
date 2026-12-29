@@ -10,7 +10,7 @@ import {base, client} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("Comment: quotes the author and comment ID", async t => {
+test("Comment: quotes the author and comment ID", async (t) => {
     const {admin, postID} = await publish(t)
     const alice = await client("alice")
     await alice.post("comment/create", {postID, comment: "Lovely garden"})
@@ -33,5 +33,5 @@ test("Comment: quotes the author and comment ID", async t => {
     assert.ok(data.comment.includes(`>>>[${commentID}] Alice said:`))
     assert.ok(data.comment.includes("> Lovely garden"))
     assert.ok(data.comment.endsWith("Thank you!"))
-    assert.equal((await admin.get(path)).find(row => row.username === "diana")?.comment, data.comment)
+    assert.equal((await admin.get(path)).find((row) => row.username === "diana")?.comment, data.comment)
 })

@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base} from "../../Helpers.ts"
 import {accountForm} from "../Browser.ts"
 
-test("ForgotPasswordPage: requests a reset link", async t => {
+test("ForgotPasswordPage: requests a reset link", async (t) => {
     const {page, captcha} = await accountForm(t, "/forgot-password", "")
     const inputs = page.locator("input.sitepage-input")
     await inputs.first().fill("alice@example.org")

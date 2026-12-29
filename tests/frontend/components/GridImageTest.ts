@@ -9,11 +9,11 @@ import {test} from "../../Test.ts"
 import {publish} from "../../backend/Media.ts"
 import {open} from "../Browser.ts"
 
-test("GridImage: requests comments for the selected post", async t => {
+test("GridImage: requests comments for the selected post", async (t) => {
     const {admin, postID} = await publish(t)
     const page = await open(t, admin, "/posts")
     const [response] = await Promise.all([
-        page.waitForResponse(r => new URL(r.url()).pathname === "/api/post/comments"),
+        page.waitForResponse((r) => new URL(r.url()).pathname === "/api/post/comments"),
         page.locator(".image-box").first().click()
     ])
     assert.equal(response.status(), 200)

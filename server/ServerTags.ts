@@ -531,7 +531,7 @@ export default class ServerTags {
 
         let cleaned = [] as (Omit<CharSplitEntry, "tags"> & {tags: string[]})[]
         for (const entry of data) {
-            let filteredTags = entry.tags.split(" ").filter(tag => !entry.characterTags.includes(tag)).join(" ")
+            let filteredTags = entry.tags.split(" ").filter((tag) => !entry.characterTags.includes(tag)).join(" ")
             let tags = await serverFunctions.tags.convertFromDanbooru(filteredTags).then((r) => r.split(/\s+/))
             let characterTags = await serverFunctions.tags.convertFromDanbooru(entry.characterTags.join(" ")).then((r) => r.split(/\s+/))
             characterTags = characterTags.filter((c) => c !== "unknown-artist")

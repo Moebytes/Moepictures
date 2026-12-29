@@ -11,7 +11,7 @@ import {png, upload} from "../Uploads.ts"
 import sharp from "sharp"
 import {queue, publish, checkPages, second, seedTagImage} from "./Media.ts"
 
-test("POST /api/post/upload: joins out-of-order chunks", async t => {
+test("POST /api/post/upload: joins out-of-order chunks", async (t) => {
     const admin = await client("diana")
     const guest = await client()
     const classify = t.mock.method(services.util, "isAnime", async () => true)
@@ -42,7 +42,7 @@ test("POST /api/post/upload: joins out-of-order chunks", async t => {
     await guest.get(url, 404)
 })
 
-test("POST /api/post/upload: rejects missing or foreign chunks", async t => {
+test("POST /api/post/upload: rejects missing or foreign chunks", async (t) => {
     const alice = await client("alice")
     const admin = await client("diana")
     await admin.post("post/image-chunk", new FormData(), 400)
@@ -58,7 +58,7 @@ test("POST /api/post/upload: rejects missing or foreign chunks", async t => {
     assert.deepEqual(await rows('SELECT * FROM "unverified posts"'), [])
 })
 
-test("POST /api/post/approve: publishes an appealed upload", async t => {
+test("POST /api/post/approve: publishes an appealed upload", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const alice = await client("alice")
     const guest = await client()
@@ -90,7 +90,7 @@ test("POST /api/post/approve: publishes an appealed upload", async t => {
     assert.deepEqual((await guest.get(`/image/${published.postID}-1-${saved.filename}?hash=${saved.pixelHash}`)).bytes, png)
 })
 
-test("PUT /api/post/edit: restores archived bytes", async t => {
+test("PUT /api/post/edit: restores archived bytes", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     const editor = await client("claire")
@@ -125,7 +125,7 @@ test("PUT /api/post/edit: restores archived bytes", async t => {
     assert.deepEqual((await editor.get("/" + history[2].images[0])).bytes, png)
 })
 
-test("PUT /api/post/edit: preserves earlier upscales", async t => {
+test("PUT /api/post/edit: preserves earlier upscales", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     const large = await sharp(png).resize(96, 64).png().toBuffer()
@@ -137,15 +137,15 @@ test("PUT /api/post/edit: preserves earlier upscales", async t => {
     assert.deepEqual(await admin.get(path), [])
     await admin.put("post/quickedit", {postID, source: {title: "Spring"}})
     const initial = await admin.get(path)
-    assert.deepEqual(initial.map(h => h.title), ["Spring", "Garden"])
-    assert.deepEqual(initial.map(h => h.imageChanged), [false, false])
+    assert.deepEqual(initial.map((h) => h.title), ["Spring", "Garden"])
+    assert.deepEqual(initial.map((h) => h.imageChanged), [false, false])
     const replacement = await sharp(png).negate().png().toBuffer()
     const edit = await upload(admin, replacement)
     const newLarge = await sharp(large).negate().png().toBuffer()
     edit.upscaledChunks = (await upload(admin, newLarge)).imageChunks
     await admin.put("post/edit", {...edit, postID})
     const history = await admin.get(path)
-    assert.deepEqual(history.map(h => h.imageChanged), [true, false, false])
+    assert.deepEqual(history.map((h) => h.imageChanged), [true, false, false])
     for (const [i, revision] of history.entries()) {
         assert.match(revision.images[0], /^history\/post\//)
         assert.match(revision.upscaledImages[0], /^history\/post\//)
@@ -156,7 +156,7 @@ test("PUT /api/post/edit: preserves earlier upscales", async t => {
     assert.deepEqual((await admin.get("/" + history[2].images[0])).bytes, png)
 })
 
-test("POST /api/post/upload: archives replaced tag images", async t => {
+test("POST /api/post/upload: archives replaced tag images", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     await seedTagImage()
@@ -167,7 +167,7 @@ test("POST /api/post/upload: archives replaced tag images", async t => {
     body.newTags = [{tag: "iris", image: "iris.png", ext: "png", bytes: [...replacement]}]
     await admin.post("post/upload", body)
     const history = await admin.get("tag/history?tag=iris")
-    assert.deepEqual(history.map(h => h.imageChanged), [true, false])
+    assert.deepEqual(history.map((h) => h.imageChanged), [true, false])
     assert.deepEqual((await admin.get("/" + history[1].image)).bytes, png)
     assert.deepEqual((await admin.get("/" + history[0].image)).bytes, replacement)
     assert.deepEqual((await admin.get("/tag/iris.png")).bytes, replacement)
@@ -176,7 +176,7 @@ test("POST /api/post/upload: archives replaced tag images", async t => {
     assert.equal((await admin.get("tag/history?tag=iris")).length, 2)
 })
 
-test("PUT /api/post/edit: preserves identical images", async t => {
+test("PUT /api/post/edit: preserves identical images", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     const contributor = await client("claire")
@@ -185,14 +185,14 @@ test("PUT /api/post/edit: preserves identical images", async t => {
     const original = await admin.get("post?postID=" + postID)
     await contributor.put("post/edit", {...await upload(contributor), postID, source: {title: "Spring"}})
     const history = await admin.get("post/history?postID=" + postID)
-    assert.deepEqual(history.map(h => h.title), ["Spring", "Garden"])
-    assert.deepEqual(history.map(h => h.imageChanged), [false, false])
-    assert.deepEqual(history.map(h => h.hasOriginal), [true, true])
+    assert.deepEqual(history.map((h) => h.title), ["Spring", "Garden"])
+    assert.deepEqual(history.map((h) => h.imageChanged), [false, false])
+    assert.deepEqual(history.map((h) => h.hasOriginal), [true, true])
     const edited = await admin.get("post?postID=" + postID)
     assert.equal(edited.images[0].imageID, original.images[0].imageID)
 })
 
-test("POST /api/post/approve: archives files before cleanup", async t => {
+test("POST /api/post/approve: archives files before cleanup", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     const alice = await client("alice")
@@ -203,14 +203,14 @@ test("POST /api/post/approve: archives files before cleanup", async t => {
     const review = await one('SELECT "postID" FROM "unverified posts" WHERE "originalID" = $1', postID)
     await admin.post("post/approve", review)
     const history = await admin.get("post/history?postID=" + postID)
-    assert.deepEqual(history.map(h => h.user.username), ["alice", "diana"])
-    assert.deepEqual(history.map(h => h.imageChanged), [true, false])
+    assert.deepEqual(history.map((h) => h.user.username), ["alice", "diana"])
+    assert.deepEqual(history.map((h) => h.imageChanged), [true, false])
     assert.deepEqual((await admin.get("/" + history[1].images[0])).bytes, png)
     assert.deepEqual((await admin.get("/" + history[0].images[0])).bytes, replacement)
     assert.deepEqual(await rows('SELECT * FROM "unverified posts"'), [])
 })
 
-test("POST /api/post/split: moves the second page", async t => {
+test("POST /api/post/split: moves the second page", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
     const child = await one('SELECT "postID" FROM posts WHERE "parentID" = $1', postID)
@@ -218,7 +218,7 @@ test("POST /api/post/split: moves the second page", async t => {
     await checkPages(admin, child.postID, [second])
 })
 
-test("POST /api/post/flip: reverses parent and child", async t => {
+test("POST /api/post/flip: reverses parent and child", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
     const child = await one('SELECT "postID" FROM posts WHERE "parentID" = $1', postID)
@@ -232,7 +232,7 @@ test("POST /api/post/flip: reverses parent and child", async t => {
     }
 })
 
-test("POST /api/post/join: restores split pages in order", async t => {
+test("POST /api/post/join: restores split pages in order", async (t) => {
     const {admin, postID} = await publish(t, true)
     await admin.post("post/split", {postID, order: 2})
     const child = await one('SELECT "postID" FROM posts WHERE "parentID" = $1', postID)
@@ -264,7 +264,7 @@ const splitGroups = async (t: Context) => {
     return {admin, postID}
 }
 
-test("POST /api/post/join-groups: removes the empty group", async t => {
+test("POST /api/post/join-groups: removes the empty group", async (t) => {
     const {admin, postID} = await splitGroups(t)
     await admin.post("post/join-groups", {postID, allGroups: true})
     await checkPages(admin, postID, [png, second])
@@ -276,16 +276,16 @@ test("POST /api/post/image-chunk: accepts multipart data", async () => {
     const admin = await client("diana")
     await admin.post("post/image-chunk", new FormData(), 400)
     const {imageChunks} = await upload(admin)
-    assert.deepEqual(imageChunks.map(chunk => chunk.index), [2, 1])
+    assert.deepEqual(imageChunks.map((chunk) => chunk.index), [2, 1])
 })
 
-test("POST /api/post/upload/unverified: queues a submission", async t => {
+test("POST /api/post/upload/unverified: queues a submission", async (t) => {
     const {alice, postID} = await queue(t)
     assert.equal((await alice.get("post/pending"))[0].postID, postID)
     assert.deepEqual(await rows("SELECT * FROM posts"), [])
 })
 
-test("PUT /api/post/edit/unverified: preserves the published image", async t => {
+test("PUT /api/post/edit/unverified: preserves the published image", async (t) => {
     const {admin, postID} = await publish(t)
     const alice = await client("alice")
     await alice.put("post/edit/unverified", {...await upload(alice, second), postID, reason: "Correction"})
@@ -293,13 +293,13 @@ test("PUT /api/post/edit/unverified: preserves the published image", async t => 
     assert.equal((await one('SELECT "originalID" FROM "unverified posts"')).originalID, postID)
 })
 
-test("POST /api/post/reject: moves an upload to rejected", async t => {
+test("POST /api/post/reject: moves an upload to rejected", async (t) => {
     const {alice, postID} = await queue(t)
     const admin = await client("diana")
     await admin.post("post/reject", {postID})
     assert.equal((await alice.get("post/rejected"))[0].postID, postID)
 })
 
-test("POST /api/post/split-groups: separates pages into a group", async t => {
+test("POST /api/post/split-groups: separates pages into a group", async (t) => {
     await splitGroups(t)
 })

@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client} from "../../Helpers.ts"
 import {submit, saveSearches} from "../Dialog.ts"
 
-test("SaveSearchDialog: saves a query with exclusions", async t => {
+test("SaveSearchDialog: saves a query with exclusions", async (t) => {
     const premium = await client("claire")
     const page = await saveSearches(t, premium)
     await page.locator(".save-search-button").click()

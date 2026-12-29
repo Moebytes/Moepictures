@@ -12,7 +12,7 @@ import {png} from "../../Uploads.ts"
 import {open} from "../Browser.ts"
 import {revertPreview} from "../History.ts"
 
-test("TagPage: restores the previewed image and description", async t => {
+test("TagPage: restores the previewed image and description", async (t) => {
     const admin = await client("diana")
     await seedTagImage()
     await admin.put("tag/edit", {tag: "iris", description: "Updated", image: [...second]})

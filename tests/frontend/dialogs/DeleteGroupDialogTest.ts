@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {garden} from "../Moderation.ts"
 import {submit, groupAction} from "../Dialog.ts"
 
-test("DeleteGroupDialog: requests deletion by slug", async t => {
+test("DeleteGroupDialog: requests deletion by slug", async (t) => {
     await garden()
     const page = await groupAction(t, "Delete", "bob")
     const reason = "Duplicate collection"

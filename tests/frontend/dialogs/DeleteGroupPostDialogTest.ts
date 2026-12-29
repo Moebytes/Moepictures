@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {garden} from "../Moderation.ts"
 import {submit, groupAction} from "../Dialog.ts"
 
-test("DeleteGroupPostDialog: requests removal of one member", async t => {
+test("DeleteGroupPostDialog: requests removal of one member", async (t) => {
     const postID = await garden()
     const page = await groupAction(t, "Remove", "bob")
     await page.locator("img.group-thumbnail-img-outlined").click()

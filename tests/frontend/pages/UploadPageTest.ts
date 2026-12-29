@@ -11,7 +11,7 @@ import {png} from "../../Uploads.ts"
 import {open} from "../Browser.ts"
 import sharp from "sharp"
 
-test("UploadPage: publishes the file, title and tags", async t => {
+test("UploadPage: publishes the file, title and tags", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     const page = await open(t, admin, "/upload")

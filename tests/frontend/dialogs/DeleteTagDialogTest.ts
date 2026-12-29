@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client, post} from "../../Helpers.ts"
 import {submit, tagAction} from "../Dialog.ts"
 
-test("DeleteTagDialog: queues removal with a reason", async t => {
+test("DeleteTagDialog: queues removal with a reason", async (t) => {
     await post(["rose"])
     const page = await tagAction(t, await client("alice"), "Delete")
     const reason = "Duplicate tag"

@@ -225,7 +225,7 @@ const TagRoutes = (app: Express) => {
                     await sql.tag.bulkInsertImplications(tag, toAdd)
 
                     for (const implication of toAdd) {
-                        const postIDs = posts.filter(p => !p.tags.includes(implication)).map(p => p.postID)
+                        const postIDs = posts.filter((p) => !p.tags.includes(implication)).map((p) => p.postID)
                         await sql.tag.insertImplicationHistory(updater, tag, implication, "implication", postIDs, reason)
                     }
 
@@ -856,7 +856,7 @@ const TagRoutes = (app: Express) => {
                 const toAdd = [implyTag.tag]
 
                 const posts = await sql.tag.tagPosts(tag.tag)
-                const postIDs = posts.filter((p) => !p.tags.includes(implyTag.tag)).map(p => p.postID)
+                const postIDs = posts.filter((p) => !p.tags.includes(implyTag.tag)).map((p) => p.postID)
 
                 await sql.tag.bulkInsertImplications(tag.tag, toAdd)
 

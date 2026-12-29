@@ -253,7 +253,7 @@ export default class HTTPFunctions {
     }
 
     public static getImageOrFallback = async (path: string, fallback: string) => {
-        return new Promise<string>(resolve => {
+        return new Promise<string>((resolve) => {
           const img = new window.Image()
           img.src = path
           img.onload = () => resolve(path)

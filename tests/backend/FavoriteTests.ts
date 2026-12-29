@@ -8,7 +8,7 @@ import assert from "assert/strict"
 import {test} from "../Test.ts"
 import {client, post, rows} from "../Helpers.ts"
 
-const ids = (posts: {postID: string}[]) => posts.map(p => p.postID)
+const ids = (posts: {postID: string}[]) => posts.map((p) => p.postID)
 
 test("POST /api/favgroup/update: enforces private membership", async () => {
     const owner = await client("claire")
@@ -21,7 +21,7 @@ test("POST /api/favgroup/update: enforces private membership", async () => {
     await alice.get("favgroup?username=claire&name=plants", 403)
     await owner.put("favgroup/edit", {key: "Plants", name: "Flowers", isPrivate: false})
     const group = await alice.get("favgroup?username=claire&name=flowers")
-    assert.deepEqual(group.posts.map(p => p.postID), [postID])
+    assert.deepEqual(group.posts.map((p) => p.postID), [postID])
     await owner.delete("favgroup/delete?name=flowers")
     assert.deepEqual(await owner.get("favgroups?postID=" + postID), [])
 })
@@ -31,7 +31,7 @@ test("PUT /api/favgroup/reorder: preserves membership", async () => {
     const first = await post()
     const second = await post()
     const name = "Plants"
-    const members = async () => (await owner.get("favgroup?username=claire&name=plants")).posts.map(p => p.postID)
+    const members = async () => (await owner.get("favgroup?username=claire&name=plants")).posts.map((p) => p.postID)
     await owner.post("favgroup/update", {postIDs: [first], name, isPrivate: false})
     await owner.put("favgroup/remap", {name, postIDs: [first, second]})
     assert.deepEqual((await members()).sort(), [first, second])
@@ -143,7 +143,7 @@ test("PUT /api/favgroup/remap: replaces members", async () => {
     const {owner, name, read} = await collection()
     const replacement = await post()
     await owner.put("favgroup/remap", {name, postIDs: [replacement]})
-    assert.deepEqual((await read()).posts.map(p => p.postID), [replacement])
+    assert.deepEqual((await read()).posts.map((p) => p.postID), [replacement])
 })
 
 test("GET /api/tagfavorite: returns a saved tag", async () => {

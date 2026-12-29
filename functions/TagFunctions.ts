@@ -253,12 +253,12 @@ export default class TagFunctions {
           const name = match[1].trim()
           const groupTags = match[2].trim().split(/\s+/)
           tagGroups.push({name, tags: groupTags})
-          groupTags.forEach(tag => tags.add(tag))
+          groupTags.forEach((tag) => tags.add(tag))
         }
       
         const remainingTags = rawTags.replace(groupRegex, "").trim().split(/\s+/)
         const soloTags = [] as string[]
-        remainingTags.forEach(tag => {if (tag) {tags.add(tag); soloTags.push(tag)}})
+        remainingTags.forEach((tag) => {if (tag) {tags.add(tag); soloTags.push(tag)}})
         if (tagGroups.length && soloTags.length) tagGroups.push({name: "Tags", tags: soloTags})
 
         return {tagGroups, tags: Array.from(tags)}

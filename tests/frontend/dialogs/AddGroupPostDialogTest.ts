@@ -10,17 +10,17 @@ import {client, post} from "../../Helpers.ts"
 import {garden} from "../Moderation.ts"
 import {submit, groupAction} from "../Dialog.ts"
 
-test("AddGroupPostDialog: appends multiple IDs in order", async t => {
+test("AddGroupPostDialog: appends multiple IDs in order", async (t) => {
     const first = await garden()
     const postIDs = [await post(), await post()]
     const page = await groupAction(t, "Add")
     await page.locator(".dialog-input-taller").fill(postIDs.join("   "))
     await submit(page, "POST", "group", {name: "garden", postIDs}, "Add")
     const admin = await client("diana")
-    assert.deepEqual((await admin.get("group?name=garden")).posts.map(p => p.postID), [first, ...postIDs])
+    assert.deepEqual((await admin.get("group?name=garden")).posts.map((p) => p.postID), [first, ...postIDs])
 })
 
-test("AddGroupPostDialog: includes existing posts in a request", async t => {
+test("AddGroupPostDialog: includes existing posts in a request", async (t) => {
     const first = await garden()
     const next = await post()
     const page = await groupAction(t, "Add", "bob")

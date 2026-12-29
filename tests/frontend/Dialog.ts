@@ -13,7 +13,7 @@ import {open} from "./Browser.ts"
 
 export const submitData = async (page: Page, method: string, endpoint: string, button = "Yes") => {
     const [response] = await Promise.all([
-        page.waitForResponse(r => new URL(r.url()).pathname === "/api/" + endpoint && r.request().method() === method),
+        page.waitForResponse((r) => new URL(r.url()).pathname === "/api/" + endpoint && r.request().method() === method),
         page.locator(".dialog").getByRole("button", {name: button, exact: true}).click()
     ])
     assert.equal(response.status(), 200, await response.text())

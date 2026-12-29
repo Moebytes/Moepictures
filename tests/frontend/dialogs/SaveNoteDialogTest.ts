@@ -10,7 +10,7 @@ import {client} from "../../Helpers.ts"
 import {publish} from "../../backend/Media.ts"
 import {editTranslation, submitData} from "../Dialog.ts"
 
-test("SaveNoteDialog: queues the translation without changing the original", async t => {
+test("SaveNoteDialog: queues the translation without changing the original", async (t) => {
     const {admin, postID} = await publish(t, true)
     const note = {transcript: "Bonjour", translation: "Hello", x: 3, y: 4, width: 24, height: 12,
         imageWidth: 36, imageHeight: 24, imageHash: "abc", rotation: 0}

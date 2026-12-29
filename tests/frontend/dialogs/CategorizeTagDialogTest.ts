@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {client, post} from "../../Helpers.ts"
 import {submit, tagAction} from "../Dialog.ts"
 
-test("CategorizeTagDialog: changes the selected tag type", async t => {
+test("CategorizeTagDialog: changes the selected tag type", async (t) => {
     const admin = await client("diana")
     await post(["rose"])
     const page = await tagAction(t, admin, "Categorize")

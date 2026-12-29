@@ -14,7 +14,7 @@ import sharp from "sharp"
 import {createRequire} from "module"
 import {queue, publish, checkPages, second} from "./Media.ts"
 
-const ids = (posts: {postID: string}[]) => posts.map(p => p.postID)
+const ids = (posts: {postID: string}[]) => posts.map((p) => p.postID)
 
 test("GET /api/post/children: returns linked posts", async () => {
     const alice = await client("alice")
@@ -42,7 +42,7 @@ test("GET /api/posts: filters restricted posts", async () => {
     await guest.get("post?postID=" + restricted, 404)
     await guest.get("post?postID=" + privateID, 403)
     await guest.get("post?postID=999", 404)
-    const query = [visible, hidden, restricted, privateID].map(id => "postIDs=" + id).join("&")
+    const query = [visible, hidden, restricted, privateID].map((id) => "postIDs=" + id).join("&")
     assert.deepEqual(ids(await guest.get("posts?" + query)), [visible])
     assert.deepEqual(ids(await guest.get("search/posts?sort=date&query=flower")), [visible])
     const admin = await client("diana")
@@ -72,7 +72,7 @@ test("POST /api/post/view: deduplicates repeat views", async () => {
     await alice.post("post/view", {postID}, 402)
     await premium.post("post/view", {postID})
     await premium.post("post/view", {postID})
-    assert.deepEqual((await premium.get("user/history?sort=date")).map(h => h.postID), [postID])
+    assert.deepEqual((await premium.get("user/history?sort=date")).map((h) => h.postID), [postID])
 })
 
 test("PUT /api/post/quickedit: records both initial versions", async () => {
@@ -84,10 +84,10 @@ test("PUT /api/post/quickedit: records both initial versions", async () => {
     await contributor.put("post/quickedit", edit)
     assert.equal((await alice.get("post?postID=" + postID)).title, "Summer")
     const history = await contributor.get("post/history?postID=" + postID)
-    assert.deepEqual(history.map(h => h.title), ["Summer", "Spring"])
-    assert.deepEqual(history.map(h => h.imageChanged), [false, false])
+    assert.deepEqual(history.map((h) => h.title), ["Summer", "Spring"])
+    assert.deepEqual(history.map((h) => h.imageChanged), [false, false])
     assert.equal(history[1].user.username, "alice")
-    assert.equal(history.find(h => h.title === "Summer").user.username, "claire")
+    assert.equal(history.find((h) => h.title === "Summer").user.username, "claire")
 })
 
 test("PUT /api/post/addtags: resolves aliases and implications", async () => {
@@ -153,9 +153,9 @@ test("PUT /api/image/source: preserves links across revisions", async () => {
     const links = {imageID, altSource: "https://example.org/art", directLink: "https://example.org/art.png"}
     await admin.put("image/source", links)
     const history = await admin.get(path)
-    assert.deepEqual(history.map(h => h.user.username), ["diana", "alice"])
-    assert.deepEqual(history.map(h => h.imageSources), [{"1": links.altSource}, {}])
-    assert.deepEqual(history.map(h => h.imageLinks), [{"1": links.directLink}, {}])
+    assert.deepEqual(history.map((h) => h.user.username), ["diana", "alice"])
+    assert.deepEqual(history.map((h) => h.imageSources), [{"1": links.altSource}, {}])
+    assert.deepEqual(history.map((h) => h.imageLinks), [{"1": links.directLink}, {}])
     await admin.put("image/source", {...links, altSource: "https://example.org/new"})
     const edited = await admin.get(path)
     assert.equal(edited.length, 3)
@@ -188,7 +188,7 @@ test("POST /api/post/sourcefile: replaces the download", async () => {
     assert.equal((await one("SELECT attachments FROM posts")).attachments, null)
 })
 
-test("PUT /api/post/undelete/unverified: restores a rejected upload", async t => {
+test("PUT /api/post/undelete/unverified: restores a rejected upload", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const alice = await client("alice")
     const bob = await client("bob")
@@ -209,7 +209,7 @@ test("PUT /api/post/undelete/unverified: restores a rejected upload", async t =>
     assert.deepEqual(await rows('SELECT * FROM "unverified posts"'), [])
 })
 
-test("PUT /api/post/quickedit: isolates pending parent links", async t => {
+test("PUT /api/post/quickedit: isolates pending parent links", async (t) => {
     const {postID} = await queue(t)
     const admin = await client("diana")
     const published = await post()
@@ -220,7 +220,7 @@ test("PUT /api/post/quickedit: isolates pending parent links", async t => {
     assert.equal(await admin.get("post/parent?postID=" + published), "")
 })
 
-test("PUT /api/post/quickedit/unverified: defers history until approval", async t => {
+test("PUT /api/post/quickedit/unverified: defers history until approval", async (t) => {
     t.mock.method(services.util, "isAnime", async () => true)
     const admin = await client("diana")
     const alice = await client("alice")
@@ -237,7 +237,7 @@ test("PUT /api/post/quickedit/unverified: defers history until approval", async 
     assert.deepEqual(await admin.get("post/history?postID=" + postID), [])
     await admin.post("post/approve", {postID: pending.postID})
     const history = await admin.get("post/history?postID=" + postID)
-    assert.deepEqual(history.map(entry => entry.title), ["Autumn", "Garden"])
+    assert.deepEqual(history.map((entry) => entry.title), ["Autumn", "Garden"])
     assert.equal(history[0].imageChanged, false)
     assert.equal((await alice.get("post?postID=" + postID)).title, "Autumn")
 })
@@ -250,7 +250,7 @@ test("GET /api/post/children/unverified: hides pending data", async () => {
     assert.equal(await admin.get("post/parent/unverified?postID=100"), "")
 })
 
-test("POST /api/post/metadata: reads the selected page", async t => {
+test("POST /api/post/metadata: reads the selected page", async (t) => {
     const {admin, postID} = await publish(t, true)
     const meta = await admin.post("post/metadata", {postID, order: 2})
     assert.equal(meta.format, "png")
@@ -273,7 +273,7 @@ const customThumbnail = async (admin: Client, postID: string) => {
     return {thumb, getThumb}
 }
 
-test("POST /api/thumbnail/regenerate: replaces a custom thumbnail", async t => {
+test("POST /api/thumbnail/regenerate: replaces a custom thumbnail", async (t) => {
     const {admin, postID} = await publish(t, true)
 
     const {thumb, getThumb} = await customThumbnail(admin, postID)
@@ -312,7 +312,7 @@ const upscalePending = async (t: Context) => {
     return {admin, postID, pending, read, original}
 }
 
-test("POST /api/post/compress: separates originals and upscales", async t => {
+test("POST /api/post/compress: separates originals and upscales", async (t) => {
     const {admin, postID, pending, read, original} = await upscalePending(t)
     const compress = {postID, quality: 90, format: "jpg", original: false, upscaled: true, maxUpscaledDimension: 72}
     await admin.post("post/compress", compress)
@@ -419,7 +419,7 @@ test("PUT /api/post/undelete: restores visibility", async () => {
     assert.equal((await admin.get("post?postID=" + postID)).deleted, false)
 })
 
-test("DELETE /api/post/delete/unverified: permits uploader withdrawal", async t => {
+test("DELETE /api/post/delete/unverified: permits uploader withdrawal", async (t) => {
     const {alice, postID} = await queue(t)
     const bob = await client("bob")
     await bob.delete("post/delete/unverified?postID=" + postID, 403)
@@ -436,21 +436,21 @@ test("GET /api/post/parent: returns the parent", async () => {
     assert.equal((await guest.get("post/parent?postID=" + child)).post.postID, postID)
 })
 
-test("GET /api/post/unverified: restricts previews", async t => {
+test("GET /api/post/unverified: restricts previews", async (t) => {
     const {alice, postID} = await queue(t)
     const guest = await client()
     await guest.get("post/unverified?postID=" + postID, 403)
     assert.equal((await alice.get("post/unverified?postID=" + postID)).title, "Garden")
 })
 
-test("GET /api/post/list/unverified: lists pending uploads", async t => {
+test("GET /api/post/list/unverified: lists pending uploads", async (t) => {
     const {alice, postID} = await queue(t)
     const admin = await client("diana")
     await alice.get("post/list/unverified", 403)
     assert.equal((await admin.get("post/list/unverified"))[0].postID, postID)
 })
 
-test("GET /api/post/deleted/unverified: lists rejected uploads", async t => {
+test("GET /api/post/deleted/unverified: lists rejected uploads", async (t) => {
     const {alice, postID} = await queue(t)
     const admin = await client("diana")
     await admin.post("post/reject", {postID})
@@ -458,14 +458,14 @@ test("GET /api/post/deleted/unverified: lists rejected uploads", async t => {
     assert.equal((await admin.get("post/deleted/unverified"))[0].postID, postID)
 })
 
-test("GET /api/post/pending: isolates the uploader", async t => {
+test("GET /api/post/pending: isolates the uploader", async (t) => {
     const {alice, postID} = await queue(t)
     const bob = await client("bob")
     assert.equal((await alice.get("post/pending"))[0].postID, postID)
     assert.deepEqual(await bob.get("post/pending"), [])
 })
 
-test("GET /api/post/rejected: isolates declined posts", async t => {
+test("GET /api/post/rejected: isolates declined posts", async (t) => {
     const {alice, postID} = await queue(t)
     const admin = await client("diana")
     await admin.post("post/reject", {postID})
@@ -473,7 +473,7 @@ test("GET /api/post/rejected: isolates declined posts", async t => {
     assert.deepEqual(await alice.get("post/pending"), [])
 })
 
-test("GET /api/post-edits/list/unverified: lists proposed edits", async t => {
+test("GET /api/post-edits/list/unverified: lists proposed edits", async (t) => {
     const {admin, postID} = await publish(t)
     const alice = await client("alice")
     await alice.put("post/quickedit/unverified", {postID, type: "image", rating: "cute", style: "2d", source: {title: "Autumn"}})
@@ -481,12 +481,12 @@ test("GET /api/post-edits/list/unverified: lists proposed edits", async t => {
     assert.equal((await admin.get("post-edits/list/unverified"))[0].originalID, postID)
 })
 
-test("GET /api/post/parent/unverified: handles a root upload", async t => {
+test("GET /api/post/parent/unverified: handles a root upload", async (t) => {
     const {alice, postID} = await queue(t)
     assert.equal(await alice.get("post/parent/unverified?postID=" + postID), "")
 })
 
-test("POST /api/post/appeal: requests another review", async t => {
+test("POST /api/post/appeal: requests another review", async (t) => {
     const {alice, postID} = await queue(t)
     const admin = await client("diana")
     await admin.post("post/reject", {postID})
@@ -500,7 +500,7 @@ test("GET /api/post/history: orders revisions newest first", async () => {
     const path = "post/history?postID=" + postID
     assert.deepEqual(await editor.get(path), [])
     await editor.put("post/quickedit", {postID, source: {title: "Autumn"}})
-    assert.deepEqual((await editor.get(path)).map(h => h.title), ["Autumn", "Spring"])
+    assert.deepEqual((await editor.get(path)).map((h) => h.title), ["Autumn", "Spring"])
 })
 
 test("DELETE /api/post/history/delete: protects the latest revision", async () => {
@@ -511,7 +511,7 @@ test("DELETE /api/post/history/delete: protects the latest revision", async () =
     await checkDeletion(admin, editor, "post/history?postID=" + postID)
 })
 
-test("POST /api/post/upscale: doubles pending image dimensions", async t => {
+test("POST /api/post/upscale: doubles pending image dimensions", async (t) => {
     await upscalePending(t)
 })
 
@@ -522,7 +522,7 @@ test("GET /api/post/redirects: lists previous slugs", async () => {
     assert.equal((await guest.get("post/redirects?postID=" + postID)).length, 1)
 })
 
-test("PUT /api/post/thumbnail: saves a custom thumbnail", async t => {
+test("PUT /api/post/thumbnail: saves a custom thumbnail", async (t) => {
     const {admin, postID} = await publish(t, true)
     await customThumbnail(admin, postID)
 })
@@ -617,7 +617,7 @@ test("GET /api/post/history: selects a revision by ID", async () => {
     await editor.put("post/quickedit", {postID, source: {title: "Autumn"}})
     const [, original] = await editor.get(path)
     const selected = await editor.get(path + "&historyID=" + original.historyID)
-    assert.deepEqual(selected.map(h => h.title), ["Spring"])
-    assert.deepEqual((await editor.get(path + "&limit=1&offset=1")).map(h => h.title), ["Spring"])
-    assert.deepEqual((await editor.get("post/history?username=claire")).map(h => h.title), ["Autumn"])
+    assert.deepEqual(selected.map((h) => h.title), ["Spring"])
+    assert.deepEqual((await editor.get(path + "&limit=1&offset=1")).map((h) => h.title), ["Spring"])
+    assert.deepEqual((await editor.get("post/history?username=claire")).map((h) => h.title), ["Autumn"])
 })

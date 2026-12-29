@@ -11,7 +11,7 @@ import {client, sql} from "../../Helpers.ts"
 import {open} from "../Browser.ts"
 import {submit} from "../Dialog.ts"
 
-test("Disable2FADialog: removes the enrolled token", async t => {
+test("Disable2FADialog: removes the enrolled token", async (t) => {
     const alice = await client("alice")
     await alice.post("2fa/create")
     const {token} = (await sql.token.$2faToken("alice"))!

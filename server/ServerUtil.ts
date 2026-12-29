@@ -197,7 +197,7 @@ export default class ServerUtil {
             const pngBuffer = await sharp(buffer, {limitInputPixels: false}).png().toBuffer()
             return pngBuffer
         } catch {
-            const jxlJS = await import("../assets/wasm/jxl_dec.js").then(r => r.default)
+            const jxlJS = await import("../assets/wasm/jxl_dec.js").then((r) => r.default)
             const wasmBinary = fs.readFileSync(path.join(__dirname, "../../assets/wasm/jxl_dec.wasm"))
             const jxl = await jxlJS({wasmBinary})
             
@@ -374,12 +374,12 @@ export default class ServerUtil {
                 ".pinterest.com"
             ]
 
-            const validHosts = hostnames.filter((h) => allowedDomains.some(d => h.endsWith(d)))
+            const validHosts = hostnames.filter((h) => allowedDomains.some((d) => h.endsWith(d)))
             if (validHosts.length === 0) return false
 
             for (const host of validHosts) {
                 const forward = await dns.lookup(host, {all: true}).catch(() => [])
-                if (forward.some(a => a.address === ip)) return true
+                if (forward.some((a) => a.address === ip)) return true
             }
             return false
         } catch {

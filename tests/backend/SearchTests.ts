@@ -10,7 +10,7 @@ import assert from "assert/strict"
 import {test} from "../Test.ts"
 import {client, post, rows, sql} from "../Helpers.ts"
 
-const ids = (posts: {postID: string}[]) => posts.map(p => p.postID)
+const ids = (posts: {postID: string}[]) => posts.map((p) => p.postID)
 
 test("GET /api/search/artists: finds matching categories", async () => {
     const guest = await client()
@@ -51,7 +51,7 @@ test("GET /api/search/posts: rejects unavailable filters", async () => {
     await guest.get("search/posts?rating=lewd", 403)
 })
 
-test("POST /api/search/similar: matches the original bytes", async t => {
+test("POST /api/search/similar: matches the original bytes", async (t) => {
     const {admin, postID} = await publish(t)
     assert.equal((await admin.post("search/similar", {bytes: [...png]}))[0].postID, postID)
 })
@@ -59,7 +59,7 @@ test("POST /api/search/similar: matches the original bytes", async t => {
 test("GET /api/search/tags: matches a partial name", async () => {
     const guest = await client()
     await post(["rose", "garden"])
-    assert.deepEqual((await guest.get("search/tags?query=ros")).map(t => t.tag), ["rose"])
+    assert.deepEqual((await guest.get("search/tags?query=ros")).map((t) => t.tag), ["rose"])
 })
 
 test("GET /api/search/characters: includes matching posts", async () => {
@@ -178,8 +178,8 @@ test("GET /api/search/tags: sorts and pages by name", async () => {
     const guest = await client()
     await post(["rose", "iris", "lily"])
     const path = "search/tags?type=tag&limit=2&sort="
-    assert.deepEqual((await guest.get(path + "alphabetic")).map(tag => tag.tag), ["iris", "lily"])
-    assert.deepEqual((await guest.get(path + "reverse%20alphabetic&offset=1")).map(tag => tag.tag), ["lily", "iris"])
+    assert.deepEqual((await guest.get(path + "alphabetic")).map((tag) => tag.tag), ["iris", "lily"])
+    assert.deepEqual((await guest.get(path + "reverse%20alphabetic&offset=1")).map((tag) => tag.tag), ["lily", "iris"])
 })
 
 test("POST /api/search/similar: matches an exact file hash", async () => {
@@ -262,6 +262,6 @@ test("GET /api/search/tags: filters by category", async () => {
     for (const type of types) await sql.tag.insertTag("sample-" + type, type)
     for (const type of types) {
         const results = await guest.get("search/tags?query=sample&type=" + type)
-        assert.deepEqual(results.map(item => item.tag), ["sample-" + type], type)
+        assert.deepEqual(results.map((item) => item.tag), ["sample-" + type], type)
     }
 })

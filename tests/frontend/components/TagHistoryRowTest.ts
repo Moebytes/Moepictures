@@ -10,7 +10,7 @@ import {client, post, rows} from "../../Helpers.ts"
 import {deleteRevision} from "../History.ts"
 import {open, revert} from "../Browser.ts"
 
-test("TagHistoryRow: restores aliases and description", async t => {
+test("TagHistoryRow: restores aliases and description", async (t) => {
     const admin = await client("diana")
     await post(["iris"])
     await rows(`UPDATE tags SET creator='alice', "createDate"=now(), description='Original' WHERE tag='iris'`)
@@ -22,7 +22,7 @@ test("TagHistoryRow: restores aliases and description", async t => {
     assert.equal((await admin.get("tag?tag=iris")).description, "Original")
 })
 
-test("TagHistoryRow: deletes only the older revision", async t => {
+test("TagHistoryRow: deletes only the older revision", async (t) => {
     const admin = await client("diana")
     await post(["iris"])
     await rows(`UPDATE tags SET creator='alice', "createDate"=now(), description='Original' WHERE tag='iris'`)

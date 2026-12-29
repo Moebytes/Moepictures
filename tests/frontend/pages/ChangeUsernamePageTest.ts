@@ -9,7 +9,7 @@ import {test} from "../../Test.ts"
 import {base} from "../../Helpers.ts"
 import {accountForm} from "../Browser.ts"
 
-test("ChangeUsernamePage: submits the new username", async t => {
+test("ChangeUsernamePage: submits the new username", async (t) => {
     const {page, captcha} = await accountForm(t, "/change-username", "claire")
     const inputs = page.locator("input.sitepage-input")
     await inputs.first().fill("lilac")

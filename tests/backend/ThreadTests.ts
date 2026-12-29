@@ -52,7 +52,7 @@ test("POST /api/thread/report: separates thread and reply reports", async () => 
     await bob.post("thread/report", {threadID, reason: "Duplicate"})
     await bob.post("reply/report", {replyID, reason: "Duplicate"})
     const reports = await admin.get("search/reports")
-    assert.deepEqual(reports.map(r => r.type).sort(), ["reply", "thread"])
+    assert.deepEqual(reports.map((r) => r.type).sort(), ["reply", "thread"])
     for (const report of reports) {
         const path = report.type + "/report/fulfill"
         await bob.post(path, report, 403)
