@@ -81,6 +81,8 @@ test("PUT /api/post/quickedit: records both initial versions", async () => {
     const postID = await post()
     const edit = {postID, source: {title: "Summer", artist: "Alice"}, reason: "Title correction"}
     await alice.put("post/quickedit", edit, 403)
+    await contributor.put("post/quickedit", {...edit, type: "image", rating: "cute", style: "2d", tags: ["bad_tag"]}, 400)
+    assert.equal((await alice.get("post?postID=" + postID)).title, "Spring")
     await contributor.put("post/quickedit", edit)
     assert.equal((await alice.get("post?postID=" + postID)).title, "Summer")
     const history = await contributor.get("post/history?postID=" + postID)

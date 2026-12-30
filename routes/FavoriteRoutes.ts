@@ -83,19 +83,22 @@ const FavoriteRoutes = (app: Express) => {
             const posts = await sql.search.posts(postIDs)
             if (!posts.length) return void res.status(200).send("Success")
 
-            let favgroup = await sql.favorite.favgroup(req.session.username, slug)
-            let favgroupID = favgroup?.favgroupID || ""
-            if (!favgroupID) {
-                favgroupID = await sql.favorite.insertFavgroup(req.session.username, slug, name, isPrivate, posts[0].rating)
-            }
+            const username = req.session.username
+            await sql.transaction(async () => {
+                let favgroup = await sql.favorite.favgroup(username, slug)
+                let favgroupID = favgroup?.favgroupID || ""
+                if (!favgroupID) {
+                    favgroupID = await sql.favorite.insertFavgroup(username, slug, name, isPrivate, posts[0].rating)
+                }
 
-            let existingPosts = favgroup?.posts ?? []
-            let maxOrder = Math.max(0, ...existingPosts.map((post) => post.order))
-            let newRating = functions.reduceHighestRating([...existingPosts, ...posts])
-            await sql.favorite.updateFavGroup(req.session.username, slug, "rating", newRating)
+                let existingPosts = favgroup?.posts ?? []
+                let maxOrder = Math.max(0, ...existingPosts.map((post) => post.order))
+                let newRating = functions.reduceHighestRating([...existingPosts, ...posts])
+                await sql.favorite.updateFavGroup(username, slug, "rating", newRating)
 
-            const toInsert = posts.map((post, i) => ({postID: post.postID, order: maxOrder + i + 1}))
-            await sql.favorite.bulkInsertFavgroupMappings(favgroupID, toInsert)
+                const toInsert = posts.map((post, i) => ({postID: post.postID, order: maxOrder + i + 1}))
+                await sql.favorite.bulkInsertFavgroupMappings(favgroupID, toInsert)
+            })
 
             res.status(200).send("Success")
         } catch (e) {
@@ -148,11 +151,14 @@ const FavoriteRoutes = (app: Express) => {
             if (!favgroup) return void res.status(400).send("Invalid favgroup")
             let filteredPosts = favgroup.posts.filter((p) => String(p.postID) !== String(postID))
             let rating = functions.reduceHighestRating(filteredPosts)
-            await sql.favorite.updateFavGroup(req.session.username, slug, "rating", rating)
-            await sql.favorite.deleteFavgroupPost(favgroup.favgroupID, postID)
-            if (favgroup.posts.length === 1) {
-                await sql.favorite.deleteFavgroup(req.session.username, favgroup.slug)
-            }
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.favorite.updateFavGroup(username, slug, "rating", rating)
+                await sql.favorite.deleteFavgroupPost(favgroup.favgroupID, postID)
+                if (favgroup.posts.length === 1) {
+                    await sql.favorite.deleteFavgroup(username, favgroup.slug)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -199,15 +205,18 @@ const FavoriteRoutes = (app: Express) => {
             const slug = functions.post.generateSlug(key)
             const favgroup = await sql.favorite.favgroup(req.session.username, slug)
             if (!favgroup) return void res.status(400).send("Invalid favgroup")
-            if (isPrivate !== undefined) {
-                await sql.favorite.updateFavGroup(req.session.username, slug, "private", isPrivate)
-            }
-            if (name !== undefined) {
-                if (!name) return void res.status(400).send("Invalid name")
-                const newSlug = functions.post.generateSlug(name)
-                await sql.favorite.updateFavGroup(req.session.username, slug, "name", name)
-                await sql.favorite.updateFavGroup(req.session.username, slug, "slug", newSlug)
-            }
+            if (name !== undefined && !name) return void res.status(400).send("Invalid name")
+            const username = req.session.username
+            await sql.transaction(async () => {
+                if (isPrivate !== undefined) {
+                    await sql.favorite.updateFavGroup(username, slug, "private", isPrivate)
+                }
+                if (name !== undefined) {
+                    const newSlug = functions.post.generateSlug(name)
+                    await sql.favorite.updateFavGroup(username, slug, "name", name)
+                    await sql.favorite.updateFavGroup(username, slug, "slug", newSlug)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -247,8 +256,10 @@ const FavoriteRoutes = (app: Express) => {
                 let oldPost = favgroup.posts.find((p) => p.postID === String(newPost.postID))
                 if (Number(oldPost?.order) !== Number(newPost.order)) toChange.push(newPost)
             }
-            await sql.favorite.bulkDeleteFavgroupMappings(favgroup.favgroupID, toChange)
-            await sql.favorite.bulkInsertFavgroupMappings(favgroup.favgroupID, toChange)
+            await sql.transaction(async () => {
+                await sql.favorite.bulkDeleteFavgroupMappings(favgroup.favgroupID, toChange)
+                await sql.favorite.bulkInsertFavgroupMappings(favgroup.favgroupID, toChange)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -268,11 +279,14 @@ const FavoriteRoutes = (app: Express) => {
 
             const posts = await sql.search.posts(postIDs)
             let newRating = functions.reduceHighestRating(posts)
-            await sql.favorite.updateFavGroup(req.session.username, slug, "rating", newRating)
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.favorite.updateFavGroup(username, slug, "rating", newRating)
 
-            const newPosts = posts.map((post, i) => ({postID: post.postID, order: i + 1}))
-            await sql.favorite.bulkDeleteFavgroupMappings(favgroup.favgroupID, favgroup.posts)
-            await sql.favorite.bulkInsertFavgroupMappings(favgroup.favgroupID, newPosts)
+                const newPosts = posts.map((post, i) => ({postID: post.postID, order: i + 1}))
+                await sql.favorite.bulkDeleteFavgroupMappings(favgroup.favgroupID, favgroup.posts)
+                await sql.favorite.bulkInsertFavgroupMappings(favgroup.favgroupID, newPosts)
+            })
 
             res.status(200).send("Success")
         } catch (e) {

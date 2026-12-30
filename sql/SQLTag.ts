@@ -16,17 +16,13 @@ export default class SQLTag {
         const now = new Date().toISOString()
         const query: QueryConfig = {
             text: /*sql*/`INSERT INTO "tags" ("tag", "createDate"${type ? `, "type"` : ""}${creator ? `, "creator"` : ""}) 
-            VALUES ($1, $2${type ? `, $3` : ""}${creator ? `, $4` : ""})`,
+            VALUES ($1, $2${type ? `, $3` : ""}${creator ? `, $4` : ""}) ON CONFLICT DO NOTHING RETURNING "tag"`,
             values: [tag, now]
         }
         if (type) query.values?.push(type)
         if (creator) query.values?.push(creator)
-        try {
-            await SQLQuery.run(query)
-            return false
-        } catch {
-            return true
-        }
+        const result = await SQLQuery.run(query)
+        return !result.length
     }
 
     /** Insert a new tag (all populated fields). */
@@ -36,16 +32,12 @@ export default class SQLTag {
         const query: QueryConfig = {
             text: /*sql*/`INSERT INTO "tags" ("tag", "type", "image", "imageHash", "description", "creator", "createDate", 
             "updater", "updatedDate", "website", "social", "twitter", "fandom", "wikipedia", "pixivTags", "danbooruTag", "banned", 
-            "hidden", "r18", "featuredPost") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+            "hidden", "r18", "featuredPost") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) ON CONFLICT DO NOTHING RETURNING "tag"`,
             values: [tag, type, image, imageHash, description, creator, createDate, updater, updatedDate, website, social, 
             twitter, fandom, wikipedia, pixivTags, danbooruTag, banned, hidden, r18, featuredPost]
         }
-        try {
-            await SQLQuery.run(query)
-            return false
-        } catch {
-            return true
-        }
+        const result = await SQLQuery.run(query)
+        return !result.length
     }
 
     /** Bulk insert new tags. */
@@ -87,16 +79,12 @@ export default class SQLTag {
     /** Insert a new tag (unverified). */
     public static insertUnverifiedTag = async (tag: string, type?: string) => {
         const query: QueryConfig = {
-            text: /*sql*/`INSERT INTO "unverified tags" ("tag"${type ? `, "type"` : ""}) VALUES ($1${type ? `, $2` : ""})`,
+            text: /*sql*/`INSERT INTO "unverified tags" ("tag"${type ? `, "type"` : ""}) VALUES ($1${type ? `, $2` : ""}) ON CONFLICT DO NOTHING RETURNING "tag"`,
             values: [tag]
         }
         if (type) query.values?.push(type)
-        try {
-            await SQLQuery.run(query)
-            return false
-        } catch {
-            return true
-        }
+        const result = await SQLQuery.run(query)
+        return !result.length
     }
 
     /** Bulk insert new tags (unverified). */
@@ -146,50 +134,54 @@ export default class SQLTag {
     
     /** Insert a new tag map. */
     public static insertTagMap = async (postID: string, tags: string[]) => {
-        if (!tags.length) return
+        await SQLQuery.transaction(async () => {
+            if (!tags.length) return
 
-        const tagIDsQuery: QueryConfig = {
-            text: `SELECT "tagID" FROM "tags" WHERE "tag" = ANY($1)`,
-            values: [tags]
-        }
-        const tagRows = await SQLQuery.run(tagIDsQuery)
-        if (!tagRows.length) return
+            const tagIDsQuery: QueryConfig = {
+                text: `SELECT "tagID" FROM "tags" WHERE "tag" = ANY($1)`,
+                values: [tags]
+            }
+            const tagRows = await SQLQuery.run(tagIDsQuery)
+            if (!tagRows.length) return
 
-        let i = 2
-        let valueArray = [] as string[]
-        const tagIDs: number[] = tagRows.map((row) => row.tagID)
+            let i = 2
+            let valueArray = [] as string[]
+            const tagIDs: number[] = tagRows.map((row) => row.tagID)
 
-        for (let j = 0; j < tagIDs.length; j++) {
-            valueArray.push(`($1, $${i})`)
-            i++
-        }
-        let valueQuery = `VALUES ${valueArray.join(", ")}`
-        const query: QueryConfig = {
-            text: /*sql*/`INSERT INTO "tag map" ("postID", "tagID") ${valueQuery} ON CONFLICT ("postID", "tagID") DO NOTHING`,
-            values: [postID, ...tagIDs]
-        }
-        await SQLQuery.run(query)
+            for (let j = 0; j < tagIDs.length; j++) {
+                valueArray.push(`($1, $${i})`)
+                i++
+            }
+            let valueQuery = `VALUES ${valueArray.join(", ")}`
+            const query: QueryConfig = {
+                text: /*sql*/`INSERT INTO "tag map" ("postID", "tagID") ${valueQuery} ON CONFLICT ("postID", "tagID") DO NOTHING`,
+                values: [postID, ...tagIDs]
+            }
+            await SQLQuery.run(query)
+        })
     }
 
     /** Delete tag map. */
     public static deleteTagMap = async (postID: string, tags: string[]) => {
-        if (!tags.length) return
+        await SQLQuery.transaction(async () => {
+            if (!tags.length) return
 
-        const tagIdQuery: QueryConfig = {
-            text: `SELECT "tagID" FROM "tags" WHERE "tag" = ANY($1)`,
-            values: [tags]
-        }
-        const tagRows = await SQLQuery.run(tagIdQuery)
-        if (!tagRows.length) return
+            const tagIdQuery: QueryConfig = {
+                text: `SELECT "tagID" FROM "tags" WHERE "tag" = ANY($1)`,
+                values: [tags]
+            }
+            const tagRows = await SQLQuery.run(tagIdQuery)
+            if (!tagRows.length) return
 
-        const tagIDs: number[] = tagRows.map((row) => row.tagID)
-        const tagPlaceholders = tagIDs.map((value, index) => `$${index + 2}`).join(", ")
+            const tagIDs: number[] = tagRows.map((row) => row.tagID)
+            const tagPlaceholders = tagIDs.map((value, index) => `$${index + 2}`).join(", ")
 
-        const query: QueryConfig = {
-            text: /*sql*/`DELETE FROM "tag map" WHERE "postID" = $1 AND "tagID" IN (${tagPlaceholders})`,
-            values: [postID, ...tagIDs]
-        }
-        await SQLQuery.run(query)
+            const query: QueryConfig = {
+                text: /*sql*/`DELETE FROM "tag map" WHERE "postID" = $1 AND "tagID" IN (${tagPlaceholders})`,
+                values: [postID, ...tagIDs]
+            }
+            await SQLQuery.run(query)
+        })
     }
 
     /** Insert a new tag map (unverified). */
@@ -418,15 +410,11 @@ export default class SQLTag {
     /** Insert a new alias (unverified). */
     public static insertUnverifiedAlias = async (tag: string, alias: string) => {
         const query: QueryConfig = {
-            text: /*sql*/`INSERT INTO "unverified aliases" ("tag", "alias") VALUES ($1, $2)`,
+            text: /*sql*/`INSERT INTO "unverified aliases" ("tag", "alias") VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING "tag"`,
             values: [tag, alias]
         }
-        try {
-            await SQLQuery.run(query)
-            return false
-        } catch {
-            return true
-        }
+        const result = await SQLQuery.run(query)
+        return !result.length
     }
 
     /** Get alias. */
@@ -772,65 +760,69 @@ export default class SQLTag {
 
     /** Insert tag group map */
     public static insertTagGroupMap = async (groupID: string, postID: string, tags: string[]) => {
-        const values = [] as string[]
-        const valueArray = [] as string[]
-        if (!tags.length) return
+        await SQLQuery.transaction(async () => {
+            const values = [] as string[]
+            const valueArray = [] as string[]
+            if (!tags.length) return
 
-        const tagIDsQuery: QueryConfig = {
-            text: `SELECT "tag map"."mapID", "tags"."tag"
-                FROM "tag map"
-                JOIN "tags" ON "tag map"."tagID" = "tags"."tagID"
-                WHERE "tag map"."postID" = $1 AND "tags"."tag" = ANY($2)`,
-            values: [postID, tags]
-        }
+            const tagIDsQuery: QueryConfig = {
+                text: `SELECT "tag map"."mapID", "tags"."tag"
+                    FROM "tag map"
+                    JOIN "tags" ON "tag map"."tagID" = "tags"."tagID"
+                    WHERE "tag map"."postID" = $1 AND "tags"."tag" = ANY($2)`,
+                values: [postID, tags]
+            }
 
-        const tagMapRows = await SQLQuery.run(tagIDsQuery)
-        if (!tagMapRows.length) return
+            const tagMapRows = await SQLQuery.run(tagIDsQuery)
+            if (!tagMapRows.length) return
 
-        tagMapRows.forEach((row, index) => {
-            values.push(groupID, row.mapID)
-            valueArray.push(`($${index * 2 + 1}, $${index * 2 + 2})`)
+            tagMapRows.forEach((row, index) => {
+                values.push(groupID, row.mapID)
+                valueArray.push(`($${index * 2 + 1}, $${index * 2 + 2})`)
+            })
+
+            const query: QueryConfig = {
+                text: functions.multiTrim(/*sql*/`
+                    INSERT INTO "tag group map" ("groupID", "tagMapID")
+                    VALUES ${valueArray.join(", ")}
+                    ON CONFLICT DO NOTHING
+                `),
+                values
+            }
+            await SQLQuery.run(query)
         })
-    
-        const query: QueryConfig = {
-            text: functions.multiTrim(/*sql*/`
-                INSERT INTO "tag group map" ("groupID", "tagMapID")
-                VALUES ${valueArray.join(", ")}
-                ON CONFLICT DO NOTHING
-            `),
-            values
-        }
-        await SQLQuery.run(query)
     }
 
     /** Delete tag group map */
     public static deleteTagGroupMap = async (groupID: string, postID: string, tags: string[]) => {
-        const values = [] as string[]
-        const valueArray = [] as string[]
-        if (!tags.length) return
+        await SQLQuery.transaction(async () => {
+            const values = [] as string[]
+            const valueArray = [] as string[]
+            if (!tags.length) return
 
-        const tagIDsQuery: QueryConfig = {
-            text: `SELECT "tag map"."mapID", "tags"."tag"
-                FROM "tag map"
-                JOIN "tags" ON "tag map"."tagID" = "tags"."tagID"
-                WHERE "tag map"."postID" = $1 AND "tags"."tag" = ANY($2)`,
-            values: [postID, tags]
-        }
+            const tagIDsQuery: QueryConfig = {
+                text: `SELECT "tag map"."mapID", "tags"."tag"
+                    FROM "tag map"
+                    JOIN "tags" ON "tag map"."tagID" = "tags"."tagID"
+                    WHERE "tag map"."postID" = $1 AND "tags"."tag" = ANY($2)`,
+                values: [postID, tags]
+            }
 
-        const tagMapRows = await SQLQuery.run(tagIDsQuery)
-        if (!tagMapRows.length) return
+            const tagMapRows = await SQLQuery.run(tagIDsQuery)
+            if (!tagMapRows.length) return
 
-        const mapIDs = tagMapRows.map((row) => row.mapID)
-        const placeholders = mapIDs.map((_, index) => `$${index + 2}`).join(", ")
+            const mapIDs = tagMapRows.map((row) => row.mapID)
+            const placeholders = mapIDs.map((_, index) => `$${index + 2}`).join(", ")
 
-        const query: QueryConfig = {
-            text: functions.multiTrim(/*sql*/`
-                DELETE FROM "tag group map"
-                WHERE "groupID" = $1 AND "tagMapID" IN (${placeholders})
-            `),
-            values: [groupID, ...mapIDs]
-        }
-        await SQLQuery.run(query)
+            const query: QueryConfig = {
+                text: functions.multiTrim(/*sql*/`
+                    DELETE FROM "tag group map"
+                    WHERE "groupID" = $1 AND "tagMapID" IN (${placeholders})
+                `),
+                values: [groupID, ...mapIDs]
+            }
+            await SQLQuery.run(query)
+        })
     }
 
     /** Insert unverified tag group */

@@ -137,67 +137,71 @@ const UserRoutes = (app: Express) => {
             let bannedIp = await sql.report.activeBannedIP(ip)
             if (bannedIp) return void res.status(400).send("IP banned")
             try {
-                const userID = await sql.user.insertUser(username, email, crypto.randomUUID())
-                await sql.user.updateUser(username, "joinDate", new Date().toISOString())
-                await sql.user.updateUser(username, "publicFavorites", true)
-                await sql.user.updateUser(username, "publicTagFavorites", true)
-                await sql.user.updateUser(username, "showRelated", true)
-                await sql.user.updateUser(username, "showTooltips", true)
-                await sql.user.updateUser(username, "showTagTooltips", true)
-                await sql.user.updateUser(username, "showTagBanner", true)
-                await sql.user.updateUser(username, "downloadPixivID", false)
-                await sql.user.updateUser(username, "autosearchInterval", 3000)
-                await sql.user.updateUser(username, "upscaledImages", false)
-                await sql.user.updateUser(username, "forceNoteBubbles", false)
-                await sql.user.updateUser(username, "liveAnimationPreview", false)
-                await sql.user.updateUser(username, "liveModelPreview", false)
-                await sql.user.updateUser(username, "showR18", false)
-                await sql.user.updateUser(username, "savedSearches", "{}")
-                await sql.user.updateUser(username, "themeSettings", "{}")
-                await sql.user.updateUser(username, "blacklist", "")
-                await sql.user.updateUser(username, "postCount", 0)
-                await sql.user.updateUser(username, "emailVerified", false)
-                await sql.user.updateUser(username, "cookieConsent", req.session.cookieConsent)
-                await sql.user.updateUser(username, "$2fa", false)
-                await sql.user.updateUser(username, "bio", "This user has not written anything.")
-                await sql.user.updateUser(username, "role", "user")
-                await sql.user.updateUser(username, "ips", [ip])
                 const passwordHash = await bcrypt.hash(password, 13)
-                await sql.user.updateUser(username, "password", passwordHash)
+                const device = functions.util.parseUserAgent(req.headers["user-agent"])
+                const region = await serverFunctions.util.ipRegion(ip)
+                const token = process.env.EMAIL_VERIFICATION === "yes" ? crypto.randomBytes(32).toString("hex") : null
+                await sql.transaction(async () => {
+                    const userID = await sql.user.insertUser(username, email, crypto.randomUUID())
+                    await sql.user.updateUser(username, "joinDate", new Date().toISOString())
+                    await sql.user.updateUser(username, "publicFavorites", true)
+                    await sql.user.updateUser(username, "publicTagFavorites", true)
+                    await sql.user.updateUser(username, "showRelated", true)
+                    await sql.user.updateUser(username, "showTooltips", true)
+                    await sql.user.updateUser(username, "showTagTooltips", true)
+                    await sql.user.updateUser(username, "showTagBanner", true)
+                    await sql.user.updateUser(username, "downloadPixivID", false)
+                    await sql.user.updateUser(username, "autosearchInterval", 3000)
+                    await sql.user.updateUser(username, "upscaledImages", false)
+                    await sql.user.updateUser(username, "forceNoteBubbles", false)
+                    await sql.user.updateUser(username, "liveAnimationPreview", false)
+                    await sql.user.updateUser(username, "liveModelPreview", false)
+                    await sql.user.updateUser(username, "showR18", false)
+                    await sql.user.updateUser(username, "savedSearches", "{}")
+                    await sql.user.updateUser(username, "themeSettings", "{}")
+                    await sql.user.updateUser(username, "blacklist", "")
+                    await sql.user.updateUser(username, "postCount", 0)
+                    await sql.user.updateUser(username, "emailVerified", false)
+                    await sql.user.updateUser(username, "cookieConsent", req.session.cookieConsent)
+                    await sql.user.updateUser(username, "$2fa", false)
+                    await sql.user.updateUser(username, "bio", "This user has not written anything.")
+                    await sql.user.updateUser(username, "role", "user")
+                    await sql.user.updateUser(username, "ips", [ip])
+                    await sql.user.updateUser(username, "password", passwordHash)
 
-                if (process.env.EMAIL_VERIFICATION === "yes") {
-                    const token = crypto.randomBytes(32).toString("hex")
-                    const hashToken = crypto.createHash("sha256").update(token).digest("hex")
-                    await sql.token.insertEmailToken(email, hashToken)
+                    if (token) {
+                        const hashToken = crypto.createHash("sha256").update(token).digest("hex")
+                        await sql.token.insertEmailToken(email, hashToken)
+                    } else {
+                        await sql.user.updateUser(username, "emailVerified", true)
+                    }
+
+                    if (Number(userID) === 1) {
+                        // First created user will be admin
+                        await sql.user.updateUser(username, "role", "admin")
+                        // Make the bot account with the same password
+                        await sql.user.insertUser("moepictures", process.env.EMAIL_ADDRESS || "changethis@email.com", crypto.randomUUID())
+                        await sql.user.updateUser("moepictures", "joinDate", new Date().toISOString())
+                        await sql.user.updateUser("moepictures", "role", "system")
+                        await sql.user.updateUser("moepictures", "bio", "This is a bot account!")
+                        await sql.user.updateUser("moepictures", "emailVerified", true)
+                        await sql.user.updateUser("moepictures", "password", passwordHash)
+                        const filename = "moepictures.jpg"
+                        let imagePath = functions.link.getTagPath("pfp", filename)
+                        const buffer = await serverFunctions.util.localImageBuffer(moepictures)
+                        const hash = serverFunctions.util.md5(buffer)
+                        await serverFunctions.files.uploadFile(imagePath, buffer, false)
+                        await sql.user.updateUser("moepictures", "image", filename)
+                        await sql.user.updateUser("moepictures", "imageHash", hash)
+                    }
+
+                    await sql.user.insertLoginHistory(username, "account created", ip, device, region)
+                })
+                if (token) {
                     const user = functions.util.toProperCase(username)
                     const link = `${functions.config.getDomain()}/api/user/verifyemail?token=${token}`
                     await serverFunctions.email(email, "Moepictures Email Address Verification", functions.jsx.verifyEmailJSX(user, link))
-                } else {
-                    await sql.user.updateUser(username, "emailVerified", true)
                 }
-
-                if (Number(userID) === 1) {
-                    // First created user will be admin
-                    await sql.user.updateUser(username, "role", "admin")
-                    // Make the bot account with the same password
-                    await sql.user.insertUser("moepictures", process.env.EMAIL_ADDRESS || "changethis@email.com", crypto.randomUUID())
-                    await sql.user.updateUser("moepictures", "joinDate", new Date().toISOString())
-                    await sql.user.updateUser("moepictures", "role", "system")
-                    await sql.user.updateUser("moepictures", "bio", "This is a bot account!")
-                    await sql.user.updateUser("moepictures", "emailVerified", true)
-                    await sql.user.updateUser("moepictures", "password", passwordHash)
-                    const filename = "moepictures.jpg"
-                    let imagePath = functions.link.getTagPath("pfp", filename)
-                    const buffer = await serverFunctions.util.localImageBuffer(moepictures)
-                    const hash = serverFunctions.util.md5(buffer)
-                    await serverFunctions.files.uploadFile(imagePath, buffer, false)
-                    await sql.user.updateUser("moepictures", "image", filename)
-                    await sql.user.updateUser("moepictures", "imageHash", hash)
-                }
-
-                const device = functions.util.parseUserAgent(req.headers["user-agent"])
-                const region = await serverFunctions.util.ipRegion(ip)
-                await sql.user.insertLoginHistory(username, "account created", ip, device, region)
                 res.status(200).send("Success")
             } catch {
                 res.status(400).send("Username or email taken")
@@ -244,11 +248,9 @@ const UserRoutes = (app: Express) => {
                     req.session.$2faNeeded = true
                     return void res.status(200).send("2fa")
                 }
-                await serverFunctions.users.login(req, user, ip)
+                await serverFunctions.users.login(req, user, ip, {device, region})
                 req.session.$2faNeeded = false
                 req.session.authenticatedAt = Date.now()
-                await sql.user.updateUser(user.username, "lastLogin", new Date().toISOString())
-                await sql.user.insertLoginHistory(user.username, "login", ip, device, region)
                 res.status(200).send("Success")
             } else {
                 await sql.user.insertLoginHistory(user.username, "login failed", ip, device, region)
@@ -275,9 +277,12 @@ const UserRoutes = (app: Express) => {
     app.post("/api/user/logout-sessions", userLimiter, async (req: Request, res: Response) => {
         try {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
-            await sql.user.destroyOtherSessions(req.session.username, req.sessionID)
-            let ip = serverFunctions.util.ip(req)
-            await sql.user.updateUser(req.session.username, "ips", [ip])
+            const sessionUsername = req.session.username
+            await sql.transaction(async () => {
+                await sql.user.destroyOtherSessions(sessionUsername, req.sessionID)
+                let ip = serverFunctions.util.ip(req)
+                await sql.user.updateUser(sessionUsername, "ips", [ip])
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -335,11 +340,13 @@ const UserRoutes = (app: Express) => {
                 if (user.banned && user.banExpiration) {
                     const activeBan = await sql.report.activeBan(req.session.username)
                     if (activeBan && new Date(user.banExpiration) < new Date()) {
-                        await sql.report.updateBan(activeBan.banID, "active", false)
-                        await sql.user.updateUser(req.session.username, "banned", false)
-                        await sql.user.updateUser(req.session.username, "banExpiration", null)
-                        const message = `Hello, the duration of your ban ended and it has been lifted. Please have good behavior from now on, as future bans may be permanent.`
-                        await serverFunctions.systemMessage(req.session.username, "Notice: Your ban period has ended", message)
+                        await sql.transaction(async () => {
+                            await sql.report.updateBan(activeBan.banID, "active", false)
+                            await sql.user.updateUser(user.username, "banned", false)
+                            await sql.user.updateUser(user.username, "banExpiration", null)
+                            const message = `Hello, the duration of your ban ended and it has been lifted. Please have good behavior from now on, as future bans may be permanent.`
+                            await serverFunctions.systemMessage(user.username, "Notice: Your ban period has ended", message)
+                        })
                     }
                 }
             }
@@ -384,9 +391,12 @@ const UserRoutes = (app: Express) => {
                 const buffer = Buffer.from(Object.values(bytes) as any)
                 const hash = serverFunctions.util.md5(buffer)
                 await serverFunctions.files.uploadFile(imagePath, buffer, false)
-                await sql.user.updateUser(req.session.username, "image", filename)
-                await sql.user.updateUser(req.session.username, "imageHash", hash)
-                if (postID) await sql.user.updateUser(req.session.username, "imagePost", postID)
+                const sessionUsername = req.session.username
+                await sql.transaction(async () => {
+                    await sql.user.updateUser(sessionUsername, "image", filename)
+                    await sql.user.updateUser(sessionUsername, "imageHash", hash)
+                    if (postID) await sql.user.updateUser(sessionUsername, "imagePost", postID)
+                })
                 req.session.image = filename
                 req.session.imageHash = hash
                 if (postID) req.session.imagePost = postID
@@ -407,9 +417,12 @@ const UserRoutes = (app: Express) => {
                 let oldImagePath = functions.link.getTagPath("pfp", req.session.image)
                 await serverFunctions.files.deleteFile(oldImagePath, false).catch(() => null)
             }
-            await sql.user.updateUser(req.session.username, "image", null)
-            await sql.user.updateUser(req.session.username, "imageHash", null)
-            await sql.user.updateUser(req.session.username, "imagePost", null)
+            const sessionUsername = req.session.username
+            await sql.transaction(async () => {
+                await sql.user.updateUser(sessionUsername, "image", null)
+                await sql.user.updateUser(sessionUsername, "imageHash", null)
+                await sql.user.updateUser(sessionUsername, "imagePost", null)
+            })
             req.session.image = null
             req.session.imageHash = null
             req.session.imagePost = null
@@ -765,22 +778,24 @@ const UserRoutes = (app: Express) => {
                 }
             }
             const lastNameChange = new Date().toISOString()
-            await sql.user.updateUser(req.session.username, "lastNameChange", lastNameChange)
-            await sql.user.updateUser(req.session.username, "username", newUsername)
-            req.session.username = newUsername
-            req.session.lastNameChange = lastNameChange
             let ip = serverFunctions.util.ip(req)
             const device = functions.util.parseUserAgent(req.headers["user-agent"])
             const region = await serverFunctions.util.ipRegion(ip)
-            if (user.image) {
-                const newFilename = `${req.session.username}${path.extname(user.image)}`
-                let oldImagePath = functions.link.getTagPath("pfp", user.image)
-                let newImagePath = functions.link.getTagPath("pfp", newFilename)
-                await serverFunctions.files.renameFile(oldImagePath, newImagePath, false, false)
-                await sql.user.updateUser(newUsername, "image", newFilename)
-                req.session.image = newFilename
-            }
-            await sql.user.insertLoginHistory(newUsername, "username changed", ip, device, region)
+            const newFilename = user.image ? `${newUsername}${path.extname(user.image)}` : null
+            await sql.transaction(async () => {
+                await sql.user.updateUser(user.username, "lastNameChange", lastNameChange)
+                await sql.user.updateUser(user.username, "username", newUsername)
+                if (user.image && newFilename) {
+                    let oldImagePath = functions.link.getTagPath("pfp", user.image)
+                    let newImagePath = functions.link.getTagPath("pfp", newFilename)
+                    await serverFunctions.files.renameFile(oldImagePath, newImagePath, false, false)
+                    await sql.user.updateUser(newUsername, "image", newFilename)
+                }
+                await sql.user.insertLoginHistory(newUsername, "username changed", ip, device, region)
+            })
+            req.session.username = newUsername
+            req.session.lastNameChange = lastNameChange
+            if (newFilename) req.session.image = newFilename
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -802,12 +817,14 @@ const UserRoutes = (app: Express) => {
             const matches = await bcrypt.compare(oldPassword, user.password!)
             if (matches) {
                 const newHash = await bcrypt.hash(newPassword, 13)
-                await sql.user.updateUser(req.session.username, "password", newHash)
-                await sql.user.destroyOtherSessions(req.session.username, req.sessionID)
                 let ip = serverFunctions.util.ip(req)
                 const device = functions.util.parseUserAgent(req.headers["user-agent"])
                 const region = await serverFunctions.util.ipRegion(ip)
-                await sql.user.insertLoginHistory(user.username, "password changed", ip, device, region)
+                await sql.transaction(async () => {
+                    await sql.user.updateUser(user.username, "password", newHash)
+                    await sql.user.destroyOtherSessions(user.username, req.sessionID)
+                    await sql.user.insertLoginHistory(user.username, "password changed", ip, device, region)
+                })
                 const username = functions.util.toProperCase(req.session.username)
                 const link = `${functions.config.getDomain()}/forgot-password`
                 await serverFunctions.email(user.email!, "Moepictures Password Changed", functions.jsx.changedPasswordJSX(username, link))
@@ -832,9 +849,11 @@ const UserRoutes = (app: Express) => {
             const user = await sql.user.user(tokenData.username)
             if (user && new Date() <= expireDate) {
                 const ips = functions.util.appendAndLimit(tokenData.ip, user.ips, 10)
-                await sql.user.updateUser(user.username, "ips", ips)
+                await sql.transaction(async () => {
+                    await sql.user.updateUser(user.username, "ips", ips)
+                    await sql.token.deleteIPToken(tokenData.username)
+                })
                 req.session.ips = ips
-                await sql.token.deleteIPToken(tokenData.username)
                 res.status(200).redirect("/verify-login-success")
             } else {
                 await sql.token.deleteIPToken(tokenData.username)
@@ -856,13 +875,16 @@ const UserRoutes = (app: Express) => {
             if (!tokenData) return void res.status(400).send("Bad token")
             const expireDate = new Date(tokenData.expires)
             if (new Date() <= expireDate) {
-                await sql.user.updateUser(req.session.username, "email", tokenData.email)
-                req.session.email = tokenData.email
-                await sql.token.deleteEmailToken(tokenData.email)
                 let ip = serverFunctions.util.ip(req)
                 const device = functions.util.parseUserAgent(req.headers["user-agent"])
                 const region = await serverFunctions.util.ipRegion(ip)
-                await sql.user.insertLoginHistory(req.session.username, "email changed", ip, device, region)
+                const sessionUsername = req.session.username
+                await sql.transaction(async () => {
+                    await sql.user.updateUser(sessionUsername, "email", tokenData.email)
+                    await sql.token.deleteEmailToken(tokenData.email)
+                    await sql.user.insertLoginHistory(sessionUsername, "email changed", ip, device, region)
+                })
+                req.session.email = tokenData.email
                 res.status(200).redirect("/change-email-success")
             } else {
                 await sql.token.deleteEmailToken(tokenData.email)
@@ -910,20 +932,22 @@ const UserRoutes = (app: Express) => {
             const expireDate = new Date(tokenData.expires)
             const user = await sql.user.userByEmail(tokenData.email)
             if (user && new Date() <= expireDate) {
-                await sql.user.updateUser(user.username, "email", tokenData.email)
-                await sql.user.updateUser(user.username, "emailVerified", true)
+                let ip = serverFunctions.util.ip(req)
+                const device = functions.util.parseUserAgent(req.headers["user-agent"])
+                const region = await serverFunctions.util.ipRegion(ip)
+                await sql.transaction(async () => {
+                    await sql.user.updateUser(user.username, "email", tokenData.email)
+                    await sql.user.updateUser(user.username, "emailVerified", true)
+                    await sql.token.deleteEmailToken(tokenData.email)
+                    let message = `Welcome to Moepictures ${user.username}!\n\nHope you enjoy your stay (ﾉ^_^)ﾉ*:･ﾟ✧`
+                    await serverFunctions.systemMessage(user.username, "Welcome to Moepictures!", message)
+                    await sql.user.insertLoginHistory(user.username, "email verified", ip, device, region)
+                })
                 serverFunctions.notifications.pushMessage(user.username, "email verified")
                 if (req.session.username === user.username) {
                     req.session.email = tokenData.email
                     req.session.emailVerified = true
                 }
-                await sql.token.deleteEmailToken(tokenData.email)
-                let message = `Welcome to Moepictures ${user.username}!\n\nHope you enjoy your stay (ﾉ^_^)ﾉ*:･ﾟ✧`
-                await serverFunctions.systemMessage(user.username, "Welcome to Moepictures!", message)
-                let ip = serverFunctions.util.ip(req)
-                const device = functions.util.parseUserAgent(req.headers["user-agent"])
-                const region = await serverFunctions.util.ipRegion(ip)
-                await sql.user.insertLoginHistory(user.username, "email verified", ip, device, region)
                 res.status(200).redirect("/verify-email-success")
             } else {
                 await sql.token.deleteEmailToken(tokenData.email)
@@ -951,11 +975,13 @@ const UserRoutes = (app: Express) => {
             }
             const token = crypto.randomBytes(32).toString("hex")
             const hashToken = crypto.createHash("sha256").update(token).digest("hex")
-            await sql.token.insertEmailToken(email, hashToken)
+            await sql.transaction(async () => {
+                await sql.token.insertEmailToken(email, hashToken)
+                await sql.user.updateUser(user.username, "email", email)
+            })
             const username = functions.util.toProperCase(req.session.username)
             const link = `${functions.config.getDomain()}/api/user/verifyemail?token=${token}`
             await serverFunctions.email(email, "Moepictures Email Address Verification", functions.jsx.verifyEmailJSX(username, link))
-            await sql.user.updateUser(req.session.username, "email", email)
             req.session.email = email
             res.status(200).send("Success")
         } catch (e) {
@@ -1000,14 +1026,16 @@ const UserRoutes = (app: Express) => {
             }
             const token = crypto.randomBytes(32).toString("hex")
             const hashToken =  await bcrypt.hash(token, 13)
-            await sql.token.insertPasswordToken(user.username, hashToken)
-            const username = functions.util.toProperCase(user.username)
-            const link = `${functions.config.getDomain()}/reset-password?token=${token}&username=${user.username}`
-            await serverFunctions.email(user.email!, "Moepictures Password Reset", functions.jsx.resetPasswordJSX(username, link))
             let ip = serverFunctions.util.ip(req)
             const device = functions.util.parseUserAgent(req.headers["user-agent"])
             const region = await serverFunctions.util.ipRegion(ip)
-            await sql.user.insertLoginHistory(user.username, "password reset request", ip, device, region)
+            await sql.transaction(async () => {
+                await sql.token.insertPasswordToken(user.username, hashToken)
+                await sql.user.insertLoginHistory(user.username, "password reset request", ip, device, region)
+            })
+            const username = functions.util.toProperCase(user.username)
+            const link = `${functions.config.getDomain()}/reset-password?token=${token}&username=${user.username}`
+            await serverFunctions.email(user.email!, "Moepictures Password Reset", functions.jsx.resetPasswordJSX(username, link))
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -1027,14 +1055,18 @@ const UserRoutes = (app: Express) => {
             if (!matches) return void res.status(400).send("Bad password")
             const expireDate = new Date(tokenData.expires)
             if (new Date() <= expireDate) {
-                if (!await sql.token.deletePasswordToken(username, tokenData.token)) return void res.status(400).send("Bad token")
-                const passwordHash = await bcrypt.hash(password, 13)
-                await sql.user.updateUser(username, "password", passwordHash)
-                await sql.user.destroyOtherSessions(username, req.session.username === username ? req.sessionID : "")
                 let ip = serverFunctions.util.ip(req)
                 const device = functions.util.parseUserAgent(req.headers["user-agent"])
                 const region = await serverFunctions.util.ipRegion(ip)
-                await sql.user.insertLoginHistory(username, "password reset", ip, device, region)
+                const passwordHash = await bcrypt.hash(password, 13)
+                const reset = await sql.transaction(async () => {
+                    if (!await sql.token.deletePasswordToken(username, tokenData.token)) return false
+                    await sql.user.updateUser(username, "password", passwordHash)
+                    await sql.user.destroyOtherSessions(username, req.session.username === username ? req.sessionID : "")
+                    await sql.user.insertLoginHistory(username, "password reset", ip, device, region)
+                    return true
+                })
+                if (!reset) return void res.status(400).send("Bad token")
                 res.status(200).send("Success")
             } else {
                 await sql.token.deletePasswordToken(username, tokenData.token)
@@ -1052,18 +1084,16 @@ const UserRoutes = (app: Express) => {
             const user = await sql.user.user(req.session.username)
             if (!user) return void res.status(400).send("Bad username")
 
-            try {
+            await sql.transaction(async () => {
                 await sql.token.deleteEmailToken(user.email!)
-                await sql.token.deletePasswordToken(user.email!)
-                await sql.token.deleteIPToken(user.email!)
-                await sql.token.deleteAPIKey(user.email!)
-            } catch (e) {
-                console.log(e)
-            }
-            let deletionDate = new Date()
-            deletionDate.setDate(deletionDate.getDate() + 90)
-            await sql.user.updateUser(req.session.username, "deleted", true)
-            await sql.user.updateUser(req.session.username, "deletionDate", deletionDate.toISOString())
+                await sql.token.deletePasswordToken(user.username)
+                await sql.token.deleteIPToken(user.username)
+                await sql.token.deleteAPIKey(user.username)
+                let deletionDate = new Date()
+                deletionDate.setDate(deletionDate.getDate() + 90)
+                await sql.user.updateUser(user.username, "deleted", true)
+                await sql.user.updateUser(user.username, "deletionDate", deletionDate.toISOString())
+            })
             req.session.destroy((err) => {
                 if (err) throw err
                 res.status(200).send("Success")
@@ -1080,8 +1110,10 @@ const UserRoutes = (app: Express) => {
             const user = await sql.user.user(req.session.username)
             if (!user) return void res.status(400).send("Bad username")
 
-            await sql.user.updateUser(req.session.username, "deleted", false)
-            await sql.user.updateUser(req.session.username, "deletionDate", null)
+            await sql.transaction(async () => {
+                await sql.user.updateUser(user.username, "deleted", false)
+                await sql.user.updateUser(user.username, "deletionDate", null)
+            })
             req.session.deleted = false
             res.status(200).send("Success")
         } catch (e) {
@@ -1227,158 +1259,162 @@ const UserRoutes = (app: Express) => {
             const user = await sql.user.user(username)
             if (!user) return void res.status(400).send("Bad username")
             if (user.role === "admin" || user.role === "mod" || user.role === "system") return void res.status(400).send("Cannot perform action on this user")
-            if (deleteUnverifiedChanges) {
-                // Delete unverified posts
-                const unverifiedPosts = await sql.search.unverifiedUserPosts(username)
-                for (const unverified of unverifiedPosts) {
-                    await sql.post.deleteUnverifiedPost(unverified.postID)
-                    for (let i = 0; i < unverified.images.length; i++) {
-                        const file = functions.link.getImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].filename)
-                        await serverFunctions.files.deleteUnverifiedFile(file)
-                    }
-                }
-                // Delete unverified post edits
-                const unverifiedPostEdits = await sql.search.unverifiedUserPostEdits(username)
-                for (const unverified of unverifiedPostEdits) {
-                    await sql.post.deleteUnverifiedPost(unverified.postID)
-                    for (let i = 0; i < unverified.images.length; i++) {
-                        const file = functions.link.getImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].filename)
-                        await serverFunctions.files.deleteUnverifiedFile(file)
-                    }
-                }
-                // Delete unverified post deletions
-                const postDeleteRequests = await sql.request.userPostDeleteRequests(username)
-                for (const postDeleteRequest of postDeleteRequests) {
-                    await sql.request.deletePostDeleteRequest(username, postDeleteRequest.postID)
-                }
-                // Delete unverified tag aliasing
-                const aliasRequests = await sql.request.userAliasRequests(username)
-                for (const aliasRequest of aliasRequests) {
-                    await sql.request.deleteAliasRequest(username, aliasRequest.tag)
-                }
-                // Delete unverified tag edits
-                const tagEditRequests = await sql.request.userTagEditRequests(username)
-                for (const tagEditRequest of tagEditRequests) {
-                    await sql.request.deleteTagEditRequest(username, tagEditRequest.tag)
-                }
-                // Delete unverified tag deletions
-                const tagDeleteRequests = await sql.request.userTagDeleteRequests(username)
-                for (const tagDeleteRequest of tagDeleteRequests) {
-                    await sql.request.deleteTagDeleteRequest(username, tagDeleteRequest.tag)
-                }
-                // Delete unverified groups
-                const groupRequests = await sql.request.userGroupRequests(username)
-                for (const groupRequest of groupRequests) {
-                    await sql.request.deleteGroupRequest(username, groupRequest.requestID)
-                }
-                // Delete unverified group edits
-                const groupEditRequests = await sql.request.userGroupEditRequests(username)
-                for (const groupEditRequest of groupEditRequests) {
-                    await sql.request.deleteGroupEditRequest(username, groupEditRequest.group)
-                }
-                // Delete unverified group deletions
-                const groupDeleteRequests = await sql.request.userGroupDeleteRequests(username)
-                for (const groupDeleteRequest of groupDeleteRequests) {
-                    await sql.request.deleteGroupDeleteRequest(username, groupDeleteRequest.group)
-                }
-                // Delete unverified notes
-                const unverifiedNotes = await sql.note.userUnverifiedNotes(username)
-                for (const unverifiedNote of unverifiedNotes) {
-                    await sql.note.deleteUnverifiedNote(unverifiedNote.noteID)
-                }
-                // Delete reports
-                const reports = await sql.report.userReports(username)
-                for (const report of reports) {
-                    if (report.type === "comment") {
-                        await sql.report.deleteCommentReport(report.reportID)
-                    } else if (report.type === "thread") {
-                        await sql.report.deleteThreadReport(report.reportID)
-                    } else if (report.type === "reply") {
-                        await sql.report.deleteReplyReport(report.reportID)
-                    }
-                }
-            }
-            if (deleteComments) {
-                // Delete comments
-                const comments = await sql.comment.userComments(username)
-                for (const comment of comments) {
-                    await sql.comment.deleteComment(comment.commentID)
-                }
-                // Delete threads
-                const threads = await sql.thread.userThreads(username)
-                for (const thread of threads) {
-                    await sql.thread.deleteThread(thread.threadID)
-                }
-                // Delete replies
-                const replies = await sql.thread.userReplies(username)
-                for (const reply of replies) {
-                    await sql.thread.deleteReply(reply.replyID)
-                }
-            }
-            if (deleteMessages) {
-                // Delete messages
-                const messages = await sql.message.userMessages(username)
-                for (const message of messages) {
-                    await sql.message.deleteMessage(message.messageID)
-                }
-                // Delete message replies
-                const messageReplies = await sql.message.userMessageReplies(username)
-                for (const messageReply of messageReplies) {
-                    await sql.message.deleteMessageReply(messageReply.replyID)
-                }
-            }
-            let revertPostIDs = new Set()
-            let revertTagIDs = new Set()
-            let revertGroupIDs = new Set()
-            const revertNoteIDs = new Map<string, {postID: string, order: number}>()
-            if (deleteHistoryChanges) {
-                // Revert post history
-                const postHistory = await sql.history.userPostHistory(username)
-                for (const history of postHistory) {
-                    for (const image of [...history.images, ...(history.upscaledImages || [])]) {
-                        if (image?.startsWith("history/") && !await sql.history.postImageReferenced(history.postID, image, history.historyID)) {
-                            let r18 = functions.post.isR18(history.rating)
-                            await serverFunctions.files.deleteFile(image, r18)
+            const sessionUsername = req.session.username
+            const result = await sql.transaction(async () => {
+                if (deleteUnverifiedChanges) {
+                    // Delete unverified posts
+                    const unverifiedPosts = await sql.search.unverifiedUserPosts(username)
+                    for (const unverified of unverifiedPosts) {
+                        await sql.post.deleteUnverifiedPost(unverified.postID)
+                        for (let i = 0; i < unverified.images.length; i++) {
+                            const file = functions.link.getImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].filename)
+                            await serverFunctions.files.deleteUnverifiedFile(file)
                         }
                     }
-                    await sql.history.deletePostHistory(history.historyID)
-                    revertPostIDs.add(history.postID)
-                }
-                // Revert tag history
-                const tagHistory = await sql.history.userTagHistory(username)
-                for (const history of tagHistory) {
-                    if (history.image?.startsWith("history/") && !await sql.history.tagImageReferenced(history.tag, history.image, history.historyID)) {
-                        await serverFunctions.files.deleteFile(history.image, false)
+                    // Delete unverified post edits
+                    const unverifiedPostEdits = await sql.search.unverifiedUserPostEdits(username)
+                    for (const unverified of unverifiedPostEdits) {
+                        await sql.post.deleteUnverifiedPost(unverified.postID)
+                        for (let i = 0; i < unverified.images.length; i++) {
+                            const file = functions.link.getImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].filename)
+                            await serverFunctions.files.deleteUnverifiedFile(file)
+                        }
                     }
-                    await sql.history.deleteTagHistory(history.historyID)
-                    revertTagIDs.add(history.tag)
+                    // Delete unverified post deletions
+                    const postDeleteRequests = await sql.request.userPostDeleteRequests(username)
+                    for (const postDeleteRequest of postDeleteRequests) {
+                        await sql.request.deletePostDeleteRequest(username, postDeleteRequest.postID)
+                    }
+                    // Delete unverified tag aliasing
+                    const aliasRequests = await sql.request.userAliasRequests(username)
+                    for (const aliasRequest of aliasRequests) {
+                        await sql.request.deleteAliasRequest(username, aliasRequest.tag)
+                    }
+                    // Delete unverified tag edits
+                    const tagEditRequests = await sql.request.userTagEditRequests(username)
+                    for (const tagEditRequest of tagEditRequests) {
+                        await sql.request.deleteTagEditRequest(username, tagEditRequest.tag)
+                    }
+                    // Delete unverified tag deletions
+                    const tagDeleteRequests = await sql.request.userTagDeleteRequests(username)
+                    for (const tagDeleteRequest of tagDeleteRequests) {
+                        await sql.request.deleteTagDeleteRequest(username, tagDeleteRequest.tag)
+                    }
+                    // Delete unverified groups
+                    const groupRequests = await sql.request.userGroupRequests(username)
+                    for (const groupRequest of groupRequests) {
+                        await sql.request.deleteGroupRequest(username, groupRequest.requestID)
+                    }
+                    // Delete unverified group edits
+                    const groupEditRequests = await sql.request.userGroupEditRequests(username)
+                    for (const groupEditRequest of groupEditRequests) {
+                        await sql.request.deleteGroupEditRequest(username, groupEditRequest.group)
+                    }
+                    // Delete unverified group deletions
+                    const groupDeleteRequests = await sql.request.userGroupDeleteRequests(username)
+                    for (const groupDeleteRequest of groupDeleteRequests) {
+                        await sql.request.deleteGroupDeleteRequest(username, groupDeleteRequest.group)
+                    }
+                    // Delete unverified notes
+                    const unverifiedNotes = await sql.note.userUnverifiedNotes(username)
+                    for (const unverifiedNote of unverifiedNotes) {
+                        await sql.note.deleteUnverifiedNote(unverifiedNote.noteID)
+                    }
+                    // Delete reports
+                    const reports = await sql.report.userReports(username)
+                    for (const report of reports) {
+                        if (report.type === "comment") {
+                            await sql.report.deleteCommentReport(report.reportID)
+                        } else if (report.type === "thread") {
+                            await sql.report.deleteThreadReport(report.reportID)
+                        } else if (report.type === "reply") {
+                            await sql.report.deleteReplyReport(report.reportID)
+                        }
+                    }
                 }
-                // Revert group history
-                const groupHistory = await sql.history.userGroupHistory(username)
-                for (const history of groupHistory) {
-                    await sql.history.deleteGroupHistory(history.historyID)
-                    revertGroupIDs.add(history.slug)
+                if (deleteComments) {
+                    // Delete comments
+                    const comments = await sql.comment.userComments(username)
+                    for (const comment of comments) {
+                        await sql.comment.deleteComment(comment.commentID)
+                    }
+                    // Delete threads
+                    const threads = await sql.thread.userThreads(username)
+                    for (const thread of threads) {
+                        await sql.thread.deleteThread(thread.threadID)
+                    }
+                    // Delete replies
+                    const replies = await sql.thread.userReplies(username)
+                    for (const reply of replies) {
+                        await sql.thread.deleteReply(reply.replyID)
+                    }
                 }
-                // Revert note history
-                const noteHistory = await sql.history.userNoteHistory(username)
-                for (const history of noteHistory) {
-                    await sql.history.deleteNoteHistory(history.historyID)
-                    revertNoteIDs.set(`${history.postID}:${history.order}`, {postID: history.postID, order: history.order})
+                if (deleteMessages) {
+                    // Delete messages
+                    const messages = await sql.message.userMessages(username)
+                    for (const message of messages) {
+                        await sql.message.deleteMessage(message.messageID)
+                    }
+                    // Delete message replies
+                    const messageReplies = await sql.message.userMessageReplies(username)
+                    for (const messageReply of messageReplies) {
+                        await sql.message.deleteMessageReply(messageReply.replyID)
+                    }
                 }
-            }
-            await sql.report.insertBan(username, user.ips?.[0] || "", req.session.username, reason)
-            await sql.user.updateUser(username, "banned", true)
-            let banDuration = ""
-            if (days) {
-                let expiration = new Date()
-                expiration.setDate(expiration.getDate() + Number(days))
-                banDuration = functions.date.timeUntil(expiration.toISOString(), enLocale)
-                await sql.user.updateUser(username, "banExpiration", expiration.toISOString())
-            }
-            const message = `You have been banned for breaking the site rules. You can still view the site but you won't be able to interact with other users or edit content.${reason ? `\n\nHere is a provided reason: ${reason}` : ""}${banDuration ? `\n\nBan duration: ${banDuration}` : ""}`
-            await serverFunctions.systemMessage(username, "Notice: You were banned", message)
-            res.status(200).json({revertPostIDs: Array.from(revertPostIDs), revertTagIDs: Array.from(revertTagIDs), 
-            revertGroupIDs: Array.from(revertGroupIDs), revertNoteIDs: Array.from(revertNoteIDs.values())})
+                let revertPostIDs = new Set()
+                let revertTagIDs = new Set()
+                let revertGroupIDs = new Set()
+                const revertNoteIDs = new Map<string, {postID: string, order: number}>()
+                if (deleteHistoryChanges) {
+                    // Revert post history
+                    const postHistory = await sql.history.userPostHistory(username)
+                    for (const history of postHistory) {
+                        for (const image of [...history.images, ...(history.upscaledImages || [])]) {
+                            if (image?.startsWith("history/") && !await sql.history.postImageReferenced(history.postID, image, history.historyID)) {
+                                let r18 = functions.post.isR18(history.rating)
+                                await serverFunctions.files.deleteFile(image, r18)
+                            }
+                        }
+                        await sql.history.deletePostHistory(history.historyID)
+                        revertPostIDs.add(history.postID)
+                    }
+                    // Revert tag history
+                    const tagHistory = await sql.history.userTagHistory(username)
+                    for (const history of tagHistory) {
+                        if (history.image?.startsWith("history/") && !await sql.history.tagImageReferenced(history.tag, history.image, history.historyID)) {
+                            await serverFunctions.files.deleteFile(history.image, false)
+                        }
+                        await sql.history.deleteTagHistory(history.historyID)
+                        revertTagIDs.add(history.tag)
+                    }
+                    // Revert group history
+                    const groupHistory = await sql.history.userGroupHistory(username)
+                    for (const history of groupHistory) {
+                        await sql.history.deleteGroupHistory(history.historyID)
+                        revertGroupIDs.add(history.slug)
+                    }
+                    // Revert note history
+                    const noteHistory = await sql.history.userNoteHistory(username)
+                    for (const history of noteHistory) {
+                        await sql.history.deleteNoteHistory(history.historyID)
+                        revertNoteIDs.set(`${history.postID}:${history.order}`, {postID: history.postID, order: history.order})
+                    }
+                }
+                await sql.report.insertBan(username, user.ips?.[0] || "", sessionUsername, reason)
+                await sql.user.updateUser(username, "banned", true)
+                let banDuration = ""
+                if (days) {
+                    let expiration = new Date()
+                    expiration.setDate(expiration.getDate() + Number(days))
+                    banDuration = functions.date.timeUntil(expiration.toISOString(), enLocale)
+                    await sql.user.updateUser(username, "banExpiration", expiration.toISOString())
+                }
+                const message = `You have been banned for breaking the site rules. You can still view the site but you won't be able to interact with other users or edit content.${reason ? `\n\nHere is a provided reason: ${reason}` : ""}${banDuration ? `\n\nBan duration: ${banDuration}` : ""}`
+                await serverFunctions.systemMessage(username, "Notice: You were banned", message)
+                return {revertPostIDs: Array.from(revertPostIDs), revertTagIDs: Array.from(revertTagIDs),
+                    revertGroupIDs: Array.from(revertGroupIDs), revertNoteIDs: Array.from(revertNoteIDs.values())}
+            })
+            res.status(200).json(result)
         } catch (e) {
             console.log(e)
             res.status(400).send("Bad request")
@@ -1395,12 +1431,14 @@ const UserRoutes = (app: Express) => {
             const user = await sql.user.user(username)
             if (!user) return void res.status(400).send("Bad username")
             if (user.role === "admin" || user.role === "mod") return void res.status(400).send("Cannot perform action on this user")
-            const activeBan = await sql.report.activeBan(username)
-            if (activeBan) await sql.report.updateBan(activeBan.banID, "active", false)
-            await sql.user.updateUser(username, "banned", false)
-            await sql.user.updateUser(username, "banExpiration", null)
-            const message = `You have been unbanned. You may interact on the site again, but don't repeat the behavior that got you banned because you likely won't get another chance.`
-            await serverFunctions.systemMessage(username, "Notice: You were unbanned", message)
+            await sql.transaction(async () => {
+                const activeBan = await sql.report.activeBan(username)
+                if (activeBan) await sql.report.updateBan(activeBan.banID, "active", false)
+                await sql.user.updateUser(username, "banned", false)
+                await sql.user.updateUser(username, "banExpiration", null)
+                const message = `You have been unbanned. You may interact on the site again, but don't repeat the behavior that got you banned because you likely won't get another chance.`
+                await serverFunctions.systemMessage(username, "Notice: You were unbanned", message)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -1441,44 +1479,46 @@ const UserRoutes = (app: Express) => {
                 if (!user.$2fa) return void res.status(400).send("User doesn't have 2fa")
             }
             
-            let premiumPromotion = false
-            let premiumExpiration = user.premiumExpiration ? new Date(user.premiumExpiration) : new Date()
-            if (role === "premium" && premiumExpiration <= new Date()) {
-                premiumExpiration.setFullYear(premiumExpiration.getFullYear() + 1)
-                await sql.user.updateUser(username, "premium", true)
-                await sql.user.updateUser(username, "premiumExpiration", premiumExpiration.toISOString())
-                premiumPromotion = true
-            }
-            if (role !== "premium") {
-                await sql.user.updateUser(username, "role", role)
-            }
+            await sql.transaction(async () => {
+                let premiumPromotion = false
+                let premiumExpiration = user.premiumExpiration ? new Date(user.premiumExpiration) : new Date()
+                if (role === "premium" && premiumExpiration <= new Date()) {
+                    premiumExpiration.setFullYear(premiumExpiration.getFullYear() + 1)
+                    await sql.user.updateUser(username, "premium", true)
+                    await sql.user.updateUser(username, "premiumExpiration", premiumExpiration.toISOString())
+                    premiumPromotion = true
+                }
+                if (role !== "premium") {
+                    await sql.user.updateUser(username, "role", role)
+                }
 
-            let isDemotion = functions.validation.isDemotion(user.role, role)
-            if (isDemotion) {
-                const message = `You have been demoted to ${role}.`
-                await serverFunctions.systemMessage(username, `Notice: Your account was demoted to ${role}`, message)
-            } else {
-                if (role === "admin") {
-                    const message = `You have been promoted to the role of admin. You now have access to all special privileges, including deleting posts and promoting others. Thanks for being one of our highest trusted members!\n\nYou must have 2FA enabled to keep this role.`
-                    await serverFunctions.systemMessage(username, "Notice: Your account was promoted to admin", message)
+                let isDemotion = functions.validation.isDemotion(user.role, role)
+                if (isDemotion) {
+                    const message = `You have been demoted to ${role}.`
+                    await serverFunctions.systemMessage(username, `Notice: Your account was demoted to ${role}`, message)
+                } else {
+                    if (role === "admin") {
+                        const message = `You have been promoted to the role of admin. You now have access to all special privileges, including deleting posts and promoting others. Thanks for being one of our highest trusted members!\n\nYou must have 2FA enabled to keep this role.`
+                        await serverFunctions.systemMessage(username, "Notice: Your account was promoted to admin", message)
+                    }
+                    if (role === "mod") {
+                        const message = `You have been promoted to the role of mod. You now have access to the mod queue where you approve posts and can take moderation actions such as banning users. Thanks for being a trusted member!\n\nYou must have 2FA enabled to keep this role.`
+                        await serverFunctions.systemMessage(username, "Notice: Your account was promoted to mod", message)
+                    }
+                    if (premiumPromotion) {
+                        const message = `Your account has been upgraded to premium. You can now access all the premium features. Thank you for supporting us!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
+                        await serverFunctions.systemMessage(username, "Notice: Your account was upgraded to premium", message)
+                    }
+                    if (role === "curator") {
+                        const message = `Your account has been upgraded to curator. You can now upload directly without passing through the mod queue. Thanks for your great contributions!\n\nYou must have 2FA enabled to keep this role.`
+                        await serverFunctions.systemMessage(username, "Notice: Your account was upgraded to curator", message)
+                    }
+                    if (role === "contributor") {
+                        const message = `Your account has been upgraded to contributor. You can now edit posts and tags without passing through the mod queue. Thanks for your edits!`
+                        await serverFunctions.systemMessage(username, "Notice: Your account was upgraded to contributor", message)
+                    }
                 }
-                if (role === "mod") {
-                    const message = `You have been promoted to the role of mod. You now have access to the mod queue where you approve posts and can take moderation actions such as banning users. Thanks for being a trusted member!\n\nYou must have 2FA enabled to keep this role.`
-                    await serverFunctions.systemMessage(username, "Notice: Your account was promoted to mod", message)
-                } 
-                if (premiumPromotion) {
-                    const message = `Your account has been upgraded to premium. You can now access all the premium features. Thank you for supporting us!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
-                    await serverFunctions.systemMessage(username, "Notice: Your account was upgraded to premium", message)
-                } 
-                if (role === "curator") {
-                    const message = `Your account has been upgraded to curator. You can now upload directly without passing through the mod queue. Thanks for your great contributions!\n\nYou must have 2FA enabled to keep this role.`
-                    await serverFunctions.systemMessage(username, "Notice: Your account was upgraded to curator", message)
-                } 
-                if (role === "contributor") {
-                    const message = `Your account has been upgraded to contributor. You can now edit posts and tags without passing through the mod queue. Thanks for your edits!`
-                    await serverFunctions.systemMessage(username, "Notice: Your account was upgraded to contributor", message)
-                }
-            }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)

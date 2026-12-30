@@ -77,7 +77,6 @@ export const apiKeyLogin = async (req: Request, res: Response, next: NextFunctio
             let ip = ServerUtil.ip(req)
             await ServerUsers.login(req, user, ip)
             req.session.apiKey = true
-            await sql.user.destroyOtherAPISessions(req.session.username!, req.sessionID)
         } else {
             return res.status(403).json({message: "A valid API key is required."})
         }
@@ -180,12 +179,14 @@ export default class ServerFunctions {
     }
 
     public static systemMessage = async (username: string, subject: string, message: string) => {
-        const userMessages = await sql.message.userMessages(username)
-        if (userMessages[0]?.creator === "moepictures" && userMessages[0]?.title === subject && userMessages[0]?.content === message) {
-            const timeDifference = new Date().getTime() - new Date(userMessages[0].createDate).getTime()
-            if (timeDifference < 10000) return
-        }
-        const messageID = await sql.message.insertMessage("moepictures", subject, message, false)
-        await sql.message.bulkInsertRecipients(messageID, [username])
+        await sql.transaction(async () => {
+            const userMessages = await sql.message.userMessages(username)
+            if (userMessages[0]?.creator === "moepictures" && userMessages[0]?.title === subject && userMessages[0]?.content === message) {
+                const timeDifference = new Date().getTime() - new Date(userMessages[0].createDate).getTime()
+                if (timeDifference < 10000) return
+            }
+            const messageID = await sql.message.insertMessage("moepictures", subject, message, false)
+            await sql.message.bulkInsertRecipients(messageID, [username])
+        })
     }
 }

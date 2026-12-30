@@ -185,8 +185,10 @@ app.post("/api/misc/blacklistip", imageLimiter, async (req: Request, res: Respon
   if (!req.session.username || !req.session.emailVerified) return res.status(403).send("Unauthorized")
   if (!permissions.isAdmin(req.session)) return res.status(403).end()
   if (!ip) return res.status(400).send("Bad ip")
-  await sql.report.insertBlacklist(ip, reason)
-  await sql.user.pruneIPSessions(ip)
+  await sql.transaction(async () => {
+    await sql.report.insertBlacklist(ip, reason)
+    await sql.user.pruneIPSessions(ip)
+  })
   blacklist = null
   res.status(200).send("Success")
 })
@@ -640,65 +642,67 @@ const renderPage = async (req: Request, res: Response) => {
 }
 
 const defaultTagInserts = async () => {
-  /** Unverified tags */
-  await sql.tag.insertUnverifiedTag("unknown-artist", "artist")
-  await sql.tag.insertUnverifiedTag("unknown-character", "character")
-  await sql.tag.insertUnverifiedTag("unknown-series", "series")
-  await sql.tag.insertUnverifiedTag("needs-tags", "meta")
+  await sql.transaction(async () => {
+    /** Unverified tags */
+    await sql.tag.insertUnverifiedTag("unknown-artist", "artist")
+    await sql.tag.insertUnverifiedTag("unknown-character", "character")
+    await sql.tag.insertUnverifiedTag("unknown-series", "series")
+    await sql.tag.insertUnverifiedTag("needs-tags", "meta")
 
-  /* Default artist tags */
-  let exists = await sql.tag.insertTag("unknown-artist", "artist")
-  if (!exists) await sql.tag.updateTag("unknown-artist", "description", "The artist is unknown.")
-  exists = await sql.tag.insertTag("original", "artist")
-  if (!exists) await sql.tag.updateTag("original", "description", "The character is an original creation, ie. this is not fanart.")
-  exists = await sql.tag.insertTag("official-art", "artist")
-  if (!exists) await sql.tag.updateTag("official-art", "description", "Art made by the official company of the series (where the original artist is unknown).")
+    /* Default artist tags */
+    let exists = await sql.tag.insertTag("unknown-artist", "artist")
+    if (!exists) await sql.tag.updateTag("unknown-artist", "description", "The artist is unknown.")
+    exists = await sql.tag.insertTag("original", "artist")
+    if (!exists) await sql.tag.updateTag("original", "description", "The character is an original creation, ie. this is not fanart.")
+    exists = await sql.tag.insertTag("official-art", "artist")
+    if (!exists) await sql.tag.updateTag("official-art", "description", "Art made by the official company of the series (where the original artist is unknown).")
 
-  /* Default character tags */
-  exists = await sql.tag.insertTag("unknown-character", "character")
-  if (!exists) await sql.tag.updateTag("unknown-character", "description", "The character is unknown.")
-  exists = await sql.tag.insertTag("no-character", "character")
-  if (!exists) await sql.tag.updateTag("no-character", "description", "The character is not applicable.")
+    /* Default character tags */
+    exists = await sql.tag.insertTag("unknown-character", "character")
+    if (!exists) await sql.tag.updateTag("unknown-character", "description", "The character is unknown.")
+    exists = await sql.tag.insertTag("no-character", "character")
+    if (!exists) await sql.tag.updateTag("no-character", "description", "The character is not applicable.")
 
-  /* Default series tags */
-  exists = await sql.tag.insertTag("unknown-series", "series")
-  if (!exists) await sql.tag.updateTag("unknown-series", "description", "The series is unknown.")
-  exists = await sql.tag.insertTag("no-series", "series")
-  if (!exists) await sql.tag.updateTag("no-series", "description", "The series is not applicable.")
+    /* Default series tags */
+    exists = await sql.tag.insertTag("unknown-series", "series")
+    if (!exists) await sql.tag.updateTag("unknown-series", "description", "The series is unknown.")
+    exists = await sql.tag.insertTag("no-series", "series")
+    if (!exists) await sql.tag.updateTag("no-series", "description", "The series is not applicable.")
 
-  /* Default meta tags */
-  exists = await sql.tag.insertTag("needs-tags", "meta")
-  if (!exists) await sql.tag.updateTag("needs-tags", "description", "The post needs tags.")
-  exists = await sql.tag.insertTag("no-audio", "meta")
-  if (!exists) await sql.tag.updateTag("no-audio", "description", "The post is a video with no audio.")
-  exists = await sql.tag.insertTag("with-audio", "meta")
-  if (!exists) await sql.tag.updateTag("with-audio", "description", "The post is a video with audio.")
-  exists = await sql.tag.insertTag("self-upload", "meta")
-  if (!exists) await sql.tag.updateTag("self-upload", "description", "The artwork was posted by the original creator.")
-  exists = await sql.tag.insertTag("transparent", "meta")
-  if (!exists) await sql.tag.updateTag("transparent", "description", "The post has a transparent background.")
-  exists = await sql.tag.insertTag("text", "meta")
-  if (!exists) await sql.tag.updateTag("text", "description", "The post has contains text.")
-  exists = await sql.tag.insertTag("commentary", "meta")
-  if (!exists) await sql.tag.updateTag("commentary", "description", "The post has artist commentary.")
-  exists = await sql.tag.insertTag("translated", "meta")
-  if (!exists) await sql.tag.updateTag("translated", "description", "The post contains complete translations.")
-  exists = await sql.tag.insertTag("untranslated", "meta")
-  if (!exists) await sql.tag.updateTag("untranslated", "description", "The post is untranslated.")
-  exists = await sql.tag.insertTag("partially-translated", "meta")
-  if (!exists) await sql.tag.updateTag("partially-translated", "description", "Post is only partially translated.")
-  exists = await sql.tag.insertTag("check-translation", "meta")
-  if (!exists) await sql.tag.updateTag("check-translation", "description", "Check the translations, because they might be incorrect.")
-  exists = await sql.tag.insertTag("multiple-artists", "meta")
-  if (!exists) await sql.tag.updateTag("multiple-artists", "description", "The post has multiple artists.")
-  exists = await sql.tag.insertTag("bad-pixiv-id", "meta")
-  if (!exists) await sql.tag.updateTag("bad-pixiv-id", "description", "The pixiv id was deleted.")
-  exists = await sql.tag.insertTag("paid-reward-available", "meta")
-  if (!exists) await sql.tag.updateTag("paid-reward-available", "description", "The artist offers a paid reward for this post.")
-  exists = await sql.tag.insertTag("third-party-edit", "meta")
-  if (!exists) await sql.tag.updateTag("third-party-edit", "description", "The post is a third party edit.")
-  exists = await sql.tag.insertTag("third-party-source", "meta")
-  if (!exists) await sql.tag.updateTag("third-party-source", "description", "The source of the post is a repost (not posted by the original artist).")
+    /* Default meta tags */
+    exists = await sql.tag.insertTag("needs-tags", "meta")
+    if (!exists) await sql.tag.updateTag("needs-tags", "description", "The post needs tags.")
+    exists = await sql.tag.insertTag("no-audio", "meta")
+    if (!exists) await sql.tag.updateTag("no-audio", "description", "The post is a video with no audio.")
+    exists = await sql.tag.insertTag("with-audio", "meta")
+    if (!exists) await sql.tag.updateTag("with-audio", "description", "The post is a video with audio.")
+    exists = await sql.tag.insertTag("self-upload", "meta")
+    if (!exists) await sql.tag.updateTag("self-upload", "description", "The artwork was posted by the original creator.")
+    exists = await sql.tag.insertTag("transparent", "meta")
+    if (!exists) await sql.tag.updateTag("transparent", "description", "The post has a transparent background.")
+    exists = await sql.tag.insertTag("text", "meta")
+    if (!exists) await sql.tag.updateTag("text", "description", "The post has contains text.")
+    exists = await sql.tag.insertTag("commentary", "meta")
+    if (!exists) await sql.tag.updateTag("commentary", "description", "The post has artist commentary.")
+    exists = await sql.tag.insertTag("translated", "meta")
+    if (!exists) await sql.tag.updateTag("translated", "description", "The post contains complete translations.")
+    exists = await sql.tag.insertTag("untranslated", "meta")
+    if (!exists) await sql.tag.updateTag("untranslated", "description", "The post is untranslated.")
+    exists = await sql.tag.insertTag("partially-translated", "meta")
+    if (!exists) await sql.tag.updateTag("partially-translated", "description", "Post is only partially translated.")
+    exists = await sql.tag.insertTag("check-translation", "meta")
+    if (!exists) await sql.tag.updateTag("check-translation", "description", "Check the translations, because they might be incorrect.")
+    exists = await sql.tag.insertTag("multiple-artists", "meta")
+    if (!exists) await sql.tag.updateTag("multiple-artists", "description", "The post has multiple artists.")
+    exists = await sql.tag.insertTag("bad-pixiv-id", "meta")
+    if (!exists) await sql.tag.updateTag("bad-pixiv-id", "description", "The pixiv id was deleted.")
+    exists = await sql.tag.insertTag("paid-reward-available", "meta")
+    if (!exists) await sql.tag.updateTag("paid-reward-available", "description", "The artist offers a paid reward for this post.")
+    exists = await sql.tag.insertTag("third-party-edit", "meta")
+    if (!exists) await sql.tag.updateTag("third-party-edit", "description", "The post is a third party edit.")
+    exists = await sql.tag.insertTag("third-party-source", "meta")
+    if (!exists) await sql.tag.updateTag("third-party-source", "description", "The source of the post is a repost (not posted by the original artist).")
+  })
 }
 
 const deleteExpiredTokens = async () => {
@@ -768,6 +772,7 @@ const deleteQueuedUsers = async () => {
     if (now > deletionDate) {
       try {
         await serverFunctions.users.deleteUser(user)
+        if (user.image) await serverFunctions.files.deleteFile(functions.link.getFolderLink("pfp", user.image, user.imageHash), false)
       } catch (e) {
         console.log(e)
       }

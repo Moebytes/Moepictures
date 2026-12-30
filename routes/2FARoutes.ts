@@ -32,26 +32,31 @@ const $2FARoutes = (app: Express) => {
             }
             const enabled = !Boolean(user.$2fa)
             if (enabled) {
-                await sql.token.delete2faToken(req.session.username)
                 const token = await generateSecret({name: "Moepictures", account: functions.util.toProperCase(req.session.username)})
-                await sql.token.insert2faToken(req.session.username, token.secret, token.qr)
+                await sql.transaction(async () => {
+                    await sql.token.delete2faToken(user.username)
+                    await sql.token.insert2faToken(user.username, token.secret, token.qr)
+                })
                 res.status(200).json(token.qr)
             } else {
-                await sql.user.updateUser(req.session.username, "$2fa", false)
-                req.session.$2fa = false
-                await sql.token.delete2faToken(req.session.username)
                 let ip = serverFunctions.util.ip(req)
                 const device = functions.util.parseUserAgent(req.headers["user-agent"])
                 const region = await serverFunctions.util.ipRegion(ip)
-                await sql.user.insertLoginHistory(user.username, "2fa disabled", ip, device, region)
+                const demote = (user.role === "admin" || user.role === "mod" || user.role.includes("curator"))
+                    && !permissions.isOwner(req.session)
+                await sql.transaction(async () => {
+                    await sql.user.updateUser(user.username, "$2fa", false)
+                    await sql.token.delete2faToken(user.username)
+                    await sql.user.insertLoginHistory(user.username, "2fa disabled", ip, device, region)
 
-                if ((user.role === "admin" || user.role === "mod" || user.role.includes("curator"))
-                    && !permissions.isOwner(req.session)) {
-                    await sql.user.updateUser(user.username, "role", "contributor")
-                    req.session.role = "contributor"
-                    const message = `You must have 2fa enabled to maintain roles above curator. Your account was auto demoted back to contributor.\n\nEnable 2fa and contact us to consider restoring your role.`
-                    await serverFunctions.systemMessage(user.username, `Notice: Your account was demoted due to removing 2fa`, message)
-                }
+                    if (demote) {
+                        await sql.user.updateUser(user.username, "role", "contributor")
+                        const message = `You must have 2fa enabled to maintain roles above curator. Your account was auto demoted back to contributor.\n\nEnable 2fa and contact us to consider restoring your role.`
+                        await serverFunctions.systemMessage(user.username, `Notice: Your account was demoted due to removing 2fa`, message)
+                    }
+                })
+                req.session.$2fa = false
+                if (demote) req.session.role = "contributor"
                 res.status(200).send("Success")
             }
         } catch (e) {
@@ -87,12 +92,14 @@ const $2FARoutes = (app: Express) => {
             if (user.$2fa) return void res.status(400).send("2FA already enabled")
             const validToken = verifyToken($2FAToken.token, token, 1)
             if (validToken) {
-                await sql.user.updateUser(req.session.username, "$2fa", true)
-                req.session.$2fa = true
                 let ip = serverFunctions.util.ip(req)
                 const device = functions.util.parseUserAgent(req.headers["user-agent"])
                 const region = await serverFunctions.util.ipRegion(ip)
-                await sql.user.insertLoginHistory(user.username, "2fa enabled", ip, device, region)
+                await sql.transaction(async () => {
+                    await sql.user.updateUser(user.username, "$2fa", true)
+                    await sql.user.insertLoginHistory(user.username, "2fa enabled", ip, device, region)
+                })
+                req.session.$2fa = true
                 res.status(200).send("Success")
             } else {
                 res.status(400).send("Bad token")
@@ -118,11 +125,9 @@ const $2FARoutes = (app: Express) => {
             const $2FAToken = await sql.token.$2faToken(user.username)
             const validToken = user.$2fa && $2FAToken && verifyToken($2FAToken.token, token, 1)
             if (validToken) {
-                req.session.$2faNeeded = false
-                await serverFunctions.users.login(req, user, ip)
+                await serverFunctions.users.login(req, user, ip, {device, region})
                 req.session.authenticatedAt = Date.now()
-                await sql.user.updateUser(user.username, "lastLogin", new Date().toISOString())
-                await sql.user.insertLoginHistory(user.username, "login", ip, device, region)
+                req.session.$2faNeeded = false
                 res.status(200).send("Success")
             } else {
                 await sql.user.insertLoginHistory(user.username, "login 2fa failed", ip, device, region)

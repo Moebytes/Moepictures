@@ -167,18 +167,20 @@ const TagRoutes = (app: Express) => {
             if (!permissions.isMod(req.session)) return void res.status(403).end()
             const tagObj = await sql.tag.tag(tag)
             if (!tagObj) return void res.status(404).send("Doesn't exist")
-            const allPosts = await sql.search.search([tag], "all", "all", "all", "date", undefined, 9999)
-            if (tagObj.banned) {
-                await sql.tag.updateTag(tag, "banned", false)
-                for (const post of allPosts) {
-                    await sql.post.updatePost(post.postID, "hidden", false)
+            await sql.transaction(async () => {
+                const allPosts = await sql.search.search([tag], "all", "all", "all", "date", undefined, 9999)
+                if (tagObj.banned) {
+                    await sql.tag.updateTag(tag, "banned", false)
+                    for (const post of allPosts) {
+                        await sql.post.updatePost(post.postID, "hidden", false)
+                    }
+                } else {
+                    await sql.tag.updateTag(tag, "banned", true)
+                    for (const post of allPosts) {
+                        await sql.post.updatePost(post.postID, "hidden", true)
+                    }
                 }
-            } else {
-                await sql.tag.updateTag(tag, "banned", true)
-                for (const post of allPosts) {
-                    await sql.post.updatePost(post.postID, "hidden", true)
-                }
-            }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e) 
@@ -201,234 +203,235 @@ const TagRoutes = (app: Express) => {
             let imageHash = tagObj.imageHash
             if (!updater) updater = req.session.username
             if (!updatedDate) updatedDate = new Date().toISOString()
-            if (implications !== undefined) {
-                const posts = await sql.tag.tagPosts(tag)
-
-                if (posts.length >  1000 && !permissions.isMod(req.session)) {
-                    return void res.status(400).send("No permission to edit implications")
-                } 
-
-                let verifiedImplications = [] as string[]
-                for (let i = 0; i < implications.length; i++) {
-                    const implication = implications[i]?.trim()
-                    const exists = await sql.tag.tag(implication)
-                    if (exists) verifiedImplications.push(implication)
-                }
-                implications = verifiedImplications
-                if (implications.length) {
-                    const oldImplications = functions.util.filterNulls(tagObj.implications).map((i) => i.implication)
-                    const newImplications = implications
-                    const toRemove = oldImplications.filter((implication: string) => !newImplications.includes(implication)).filter(Boolean)
-                    const toAdd = newImplications.filter((implication: string) => !oldImplications.includes(implication)).filter(Boolean)
-                    
-                    await sql.tag.bulkDeleteImplications(tag, toRemove)
-                    await sql.tag.bulkInsertImplications(tag, toAdd)
-
-                    for (const implication of toAdd) {
-                        const postIDs = posts.filter((p) => !p.tags.includes(implication)).map((p) => p.postID)
-                        await sql.tag.insertImplicationHistory(updater, tag, implication, "implication", postIDs, reason)
-                    }
-
-                    await serverFunctions.tags.updateImplications(posts, toAdd)
-                } else {
-                    const toRemove = functions.util.filterNulls(tagObj.implications).map((i) => i.implication)
-                    await sql.tag.bulkDeleteImplications(tag, toRemove)
-                }
+            const posts = implications !== undefined || (key && key.trim() !== tag) ? await sql.tag.tagPosts(tag) : []
+            if (implications !== undefined && posts.length > 1000 && !permissions.isMod(req.session)) {
+                return void res.status(400).send("No permission to edit implications")
             }
-            if (aliases !== undefined) {
-                let noConflictAliases = [] as string[]
-                for (let i = 0; i < aliases.length; i++) {
-                    const alias = aliases[i]?.trim()
-                    const conflict = await sql.tag.tag(alias)
-                    if (!conflict) noConflictAliases.push(alias)
-                }
-                aliases = noConflictAliases
-                if (aliases.length) {
-                    const oldAliases = functions.util.filterNulls(tagObj.aliases).map((a) => a.alias)
-                    const newAliases = aliases.map((a) => a?.trim())
-                    const toRemove = oldAliases.filter((alias: string) => !newAliases.includes(alias)).filter(Boolean)
-                    const toAdd = newAliases.filter((alias: string) => !oldAliases.includes(alias)).filter(Boolean)
-    
-                    await sql.tag.bulkDeleteAliases(tag, toRemove)
-                    await sql.tag.bulkInsertAliases(tag, toAdd)
-                } else {
-                    const toRemove = functions.util.filterNulls(tagObj.aliases).map((a) => a.alias)
-                    await sql.tag.bulkDeleteAliases(tag, toRemove)
-                }
-            }
-            if (pixivTags !== undefined) {
-                await sql.tag.updateTag(tag, "pixivTags", pixivTags?.length ? pixivTags : null)
-            }
-            if (danbooruTag !== undefined) {
-                await sql.tag.updateTag(tag, "danbooruTag", danbooruTag)
-            }
-            if (description !== undefined) {
-                await sql.tag.updateTag(tag, "description", description)
-            }
-            let vanillaImageBuffer: Buffer | null = null
-            let imgChange = false
-            if (image?.[0]) {
-                if (tagObj.image) {
-                    try {
-                        const imagePath = functions.link.getTagPath(tagObj.type, tagObj.image)
-                        vanillaImageBuffer = await serverFunctions.files.getFile(imagePath, false, false)
-                        await serverFunctions.files.deleteFile(imagePath, false)
-                    } catch {}
-                }
-                if (image[0] !== "delete") {
-                    const filename = `${tag}.${functions.byte.fileExtension(image as number[])}`
-                    const imagePath = functions.link.getTagPath(tagObj.type, filename)
-                    const newBuffer = Buffer.from(Object.values(image))
-                    imgChange = !vanillaImageBuffer?.equals(newBuffer)
-                    await serverFunctions.files.uploadFile(imagePath, newBuffer, false)
-                    const hash = serverFunctions.util.md5(newBuffer)
-                    await sql.tag.updateTag(tag, "image", filename)
-                    await sql.tag.updateTag(tag, "imageHash", hash)
-                    imageFilename = filename
-                    imageHash = hash
-                } else {
-                    await sql.tag.updateTag(tag, "image", null as any)
-                    await sql.tag.updateTag(tag, "imageHash", null as any)
-                    imgChange = Boolean(tagObj.image)
-                    imageFilename = null
-                    imageHash = null
-                }
-            }
-            if (tagObj.type === "artist") {
-                if (website !== undefined) {
-                    await sql.tag.updateTag(tag, "website", website)
-                }
-                if (social !== undefined) {
-                    await sql.tag.updateTag(tag, "social", social)
-                }
-                if (twitter !== undefined) {
-                    await sql.tag.updateTag(tag, "twitter", twitter)
-                }
-            }
-            if (tagObj.type === "character") {
-                if (fandom !== undefined) {
-                    await sql.tag.updateTag(tag, "fandom", fandom)
-                }
-            }
-            if (tagObj.type === "series") {
-                if (website !== undefined) {
-                    await sql.tag.updateTag(tag, "website", website)
-                }
-                if (twitter !== undefined) {
-                    await sql.tag.updateTag(tag, "twitter", twitter)
-                }
-                if (wikipedia !== undefined) {
-                    await sql.tag.updateTag(tag, "wikipedia", wikipedia)
-                }
-            }
-            if (r18 !== undefined) {
-                await sql.tag.updateTag(tag, "r18", r18)
-            }
-            if (featuredPost !== undefined) {
-                const value = featuredPost === "" ? null : featuredPost
-                await sql.tag.updateTag(tag, "featuredPost", value)
-            }
-            if (type !== undefined) {
-                await sql.tag.updateTag(tag, "type", type)
-            }
-            await sql.tag.updateTag(tag, "updater", updater)
-            await sql.tag.updateTag(tag, "updatedDate", updatedDate)
-            let targetTag = tag
             if (key && key.trim() !== tag) {
                 const exists = await sql.tag.tag(key.trim())
                 if (exists) return void res.status(400).send("Tag name conflict")
 
-                const posts = await sql.tag.tagPosts(tag)
-                if (posts.length >  300 && !permissions.isMod(req.session)) {
+                if (posts.length > 300 && !permissions.isMod(req.session)) {
                     return void res.status(400).send("No permission to rename tag")
-                } 
-
-                if (imageFilename) {
-                    let newFilename = `${key.trim()}.${path.extname(imageFilename).replace(".", "")}`
-                    if (image && image[0] !== "delete") newFilename = `${key.trim()}.${functions.byte.fileExtension(image as number[])}`
-                    const oldImagePath = functions.link.getTagPath(tagObj.type, imageFilename)
-                    const newImagePath = functions.link.getTagPath(tagObj.type, newFilename)
-                    await serverFunctions.files.renameFile(oldImagePath, newImagePath, false, false)
-                    await sql.tag.updateTag(tag, "image", newFilename)
-                    imageFilename = newFilename
                 }
+            }
+            const sessionUsername = req.session.username
+            await sql.transaction(async () => {
+                if (implications !== undefined) {
+                    let verifiedImplications = [] as string[]
+                    for (let i = 0; i < implications.length; i++) {
+                        const implication = implications[i]?.trim()
+                        const exists = await sql.tag.tag(implication)
+                        if (exists) verifiedImplications.push(implication)
+                    }
+                    implications = verifiedImplications
+                    if (implications.length) {
+                        const oldImplications = functions.util.filterNulls(tagObj.implications).map((i) => i.implication)
+                        const newImplications = implications
+                        const toRemove = oldImplications.filter((implication: string) => !newImplications.includes(implication)).filter(Boolean)
+                        const toAdd = newImplications.filter((implication: string) => !oldImplications.includes(implication)).filter(Boolean)
 
-                const result = await sql.history.tagHistory(targetTag)
-                for (const tagHistory of result) {
-                    if (!tagHistory.image?.startsWith("history/tag")) {
-                        if (tagHistory.image && !imgChange) await sql.history.updateTagHistory(tagHistory.historyID, "image", imageFilename)
+                        await sql.tag.bulkDeleteImplications(tag, toRemove)
+                        await sql.tag.bulkInsertImplications(tag, toAdd)
+
+                        for (const implication of toAdd) {
+                            const postIDs = posts.filter((p) => !p.tags.includes(implication)).map((p) => p.postID)
+                            await sql.tag.insertImplicationHistory(updater, tag, implication, "implication", postIDs, reason)
+                        }
+
+                        await serverFunctions.tags.updateImplications(posts, toAdd)
                     } else {
-                        const parts = tagHistory.image.split("/")
-                        let keep = parts.slice(3).join("/")
-                        const newPath = `history/tag/${encodeURIComponent(key.trim())}/${keep}`
-                        await sql.history.updateTagHistory(tagHistory.historyID, "image", newPath)
+                        const toRemove = functions.util.filterNulls(tagObj.implications).map((i) => i.implication)
+                        await sql.tag.bulkDeleteImplications(tag, toRemove)
                     }
                 }
-                await serverFunctions.files.renameFolder(`history/tag/${encodeURIComponent(tag)}`,
-                `history/tag/${encodeURIComponent(key.trim())}`, false, false)
-                await sql.tag.updateTag(tag, "tag", key.trim())
-                targetTag = key.trim()
-            }
-            if (!key) key = targetTag
-            if (permissions.isMod(req.session)) {
-                if (silent) return void res.status(200).send("Success")
-            }
-
-            const updated = await sql.tag.tag(targetTag) as Tag
-            const updatedAliases = functions.util.filterNulls(updated.aliases).map((a) => a.alias)
-            const updatedImplications = functions.util.filterNulls(updated.implications).map((i) => i.implication)
-            const changes = functions.compare.parseTagChanges(tagObj, updated)
-
-            const tagHistory = await sql.history.tagHistory(targetTag)
-            let nextKey = await serverFunctions.files.getNextKey("tag", encodeURIComponent(key), false)
-            if (!tagHistory.length) {
-                let vanilla = tagObj as unknown as TagHistory
-                vanilla.date = tagObj.createDate 
-                vanilla.aliases = functions.util.filterNulls(tagObj.aliases.map((alias) => alias?.alias))
-                vanilla.implications = functions.util.filterNulls(tagObj.implications.map((implication) => implication?.implication))
-                if (vanilla.image && vanillaImageBuffer) {
-                    if (imgChange) {
-                        const newImagePath = functions.link.getTagHistoryPath(targetTag, 1, vanilla.image)
-                        await serverFunctions.files.uploadFile(newImagePath, vanillaImageBuffer, false)
-                        vanilla.image = newImagePath
+                if (aliases !== undefined) {
+                    let noConflictAliases = [] as string[]
+                    for (let i = 0; i < aliases.length; i++) {
+                        const alias = aliases[i]?.trim()
+                        const conflict = await sql.tag.tag(alias)
+                        if (!conflict) noConflictAliases.push(alias)
                     }
+                    aliases = noConflictAliases
+                    if (aliases.length) {
+                        const oldAliases = functions.util.filterNulls(tagObj.aliases).map((a) => a.alias)
+                        const newAliases = aliases.map((a) => a?.trim())
+                        const toRemove = oldAliases.filter((alias: string) => !newAliases.includes(alias)).filter(Boolean)
+                        const toAdd = newAliases.filter((alias: string) => !oldAliases.includes(alias)).filter(Boolean)
+
+                        await sql.tag.bulkDeleteAliases(tag, toRemove)
+                        await sql.tag.bulkInsertAliases(tag, toAdd)
+                    } else {
+                        const toRemove = functions.util.filterNulls(tagObj.aliases).map((a) => a.alias)
+                        await sql.tag.bulkDeleteAliases(tag, toRemove)
+                    }
+                }
+                if (pixivTags !== undefined) {
+                    await sql.tag.updateTag(tag, "pixivTags", pixivTags?.length ? pixivTags : null)
+                }
+                if (danbooruTag !== undefined) {
+                    await sql.tag.updateTag(tag, "danbooruTag", danbooruTag)
+                }
+                if (description !== undefined) {
+                    await sql.tag.updateTag(tag, "description", description)
+                }
+                let vanillaImageBuffer: Buffer | null = null
+                let imgChange = false
+                if (image?.[0]) {
+                    if (tagObj.image) {
+                        try {
+                            const imagePath = functions.link.getTagPath(tagObj.type, tagObj.image)
+                            vanillaImageBuffer = await serverFunctions.files.getFile(imagePath, false, false)
+                            await serverFunctions.files.deleteFile(imagePath, false)
+                        } catch {}
+                    }
+                    if (image[0] !== "delete") {
+                        const filename = `${tag}.${functions.byte.fileExtension(image as number[])}`
+                        const imagePath = functions.link.getTagPath(tagObj.type, filename)
+                        const newBuffer = Buffer.from(Object.values(image))
+                        imgChange = !vanillaImageBuffer?.equals(newBuffer)
+                        await serverFunctions.files.uploadFile(imagePath, newBuffer, false)
+                        const hash = serverFunctions.util.md5(newBuffer)
+                        await sql.tag.updateTag(tag, "image", filename)
+                        await sql.tag.updateTag(tag, "imageHash", hash)
+                        imageFilename = filename
+                        imageHash = hash
+                    } else {
+                        await sql.tag.updateTag(tag, "image", null as any)
+                        await sql.tag.updateTag(tag, "imageHash", null as any)
+                        imgChange = Boolean(tagObj.image)
+                        imageFilename = null
+                        imageHash = null
+                    }
+                }
+                if (tagObj.type === "artist") {
+                    if (website !== undefined) {
+                        await sql.tag.updateTag(tag, "website", website)
+                    }
+                    if (social !== undefined) {
+                        await sql.tag.updateTag(tag, "social", social)
+                    }
+                    if (twitter !== undefined) {
+                        await sql.tag.updateTag(tag, "twitter", twitter)
+                    }
+                }
+                if (tagObj.type === "character") {
+                    if (fandom !== undefined) {
+                        await sql.tag.updateTag(tag, "fandom", fandom)
+                    }
+                }
+                if (tagObj.type === "series") {
+                    if (website !== undefined) {
+                        await sql.tag.updateTag(tag, "website", website)
+                    }
+                    if (twitter !== undefined) {
+                        await sql.tag.updateTag(tag, "twitter", twitter)
+                    }
+                    if (wikipedia !== undefined) {
+                        await sql.tag.updateTag(tag, "wikipedia", wikipedia)
+                    }
+                }
+                if (r18 !== undefined) {
+                    await sql.tag.updateTag(tag, "r18", r18)
+                }
+                if (featuredPost !== undefined) {
+                    const value = featuredPost === "" ? null : featuredPost
+                    await sql.tag.updateTag(tag, "featuredPost", value)
+                }
+                if (type !== undefined) {
+                    await sql.tag.updateTag(tag, "type", type)
+                }
+                await sql.tag.updateTag(tag, "updater", updater)
+                await sql.tag.updateTag(tag, "updatedDate", updatedDate)
+                let targetTag = tag
+                if (key && key.trim() !== tag) {
+                    if (imageFilename) {
+                        let newFilename = `${key.trim()}.${path.extname(imageFilename).replace(".", "")}`
+                        if (image && image[0] !== "delete") newFilename = `${key.trim()}.${functions.byte.fileExtension(image as number[])}`
+                        const oldImagePath = functions.link.getTagPath(tagObj.type, imageFilename)
+                        const newImagePath = functions.link.getTagPath(tagObj.type, newFilename)
+                        await serverFunctions.files.renameFile(oldImagePath, newImagePath, false, false)
+                        await sql.tag.updateTag(tag, "image", newFilename)
+                        imageFilename = newFilename
+                    }
+
+                    const result = await sql.history.tagHistory(targetTag)
+                    for (const tagHistory of result) {
+                        if (!tagHistory.image?.startsWith("history/tag")) {
+                            if (tagHistory.image && !imgChange) await sql.history.updateTagHistory(tagHistory.historyID, "image", imageFilename)
+                        } else {
+                            const parts = tagHistory.image.split("/")
+                            let keep = parts.slice(3).join("/")
+                            const newPath = `history/tag/${encodeURIComponent(key.trim())}/${keep}`
+                            await sql.history.updateTagHistory(tagHistory.historyID, "image", newPath)
+                        }
+                    }
+                    await serverFunctions.files.renameFolder(`history/tag/${encodeURIComponent(tag)}`,
+                    `history/tag/${encodeURIComponent(key.trim())}`, false, false)
+                    await sql.tag.updateTag(tag, "tag", key.trim())
+                    targetTag = key.trim()
+                }
+                if (!key) key = targetTag
+                if (permissions.isMod(req.session)) {
+                    if (silent) return
+                }
+
+                const updated = await sql.tag.tag(targetTag) as Tag
+                const updatedAliases = functions.util.filterNulls(updated.aliases).map((a) => a.alias)
+                const updatedImplications = functions.util.filterNulls(updated.implications).map((i) => i.implication)
+                const changes = functions.compare.parseTagChanges(tagObj, updated)
+
+                const tagHistory = await sql.history.tagHistory(targetTag)
+                let nextKey = await serverFunctions.files.getNextKey("tag", encodeURIComponent(key), false)
+                if (!tagHistory.length) {
+                    let vanilla = tagObj as unknown as TagHistory
+                    vanilla.date = tagObj.createDate
+                    vanilla.aliases = functions.util.filterNulls(tagObj.aliases.map((alias) => alias?.alias))
+                    vanilla.implications = functions.util.filterNulls(tagObj.implications.map((implication) => implication?.implication))
+                    if (vanilla.image && vanillaImageBuffer) {
+                        if (imgChange) {
+                            const newImagePath = functions.link.getTagHistoryPath(targetTag, 1, vanilla.image)
+                            await serverFunctions.files.uploadFile(newImagePath, vanillaImageBuffer, false)
+                            vanilla.image = newImagePath
+                        }
+                    } else {
+                        vanilla.image = imgChange ? null : imageFilename
+                    }
+                    await sql.history.insertTagHistory({username: tagObj.creator, tag: targetTag, key: vanilla.tag, type: vanilla.type, image: vanilla.image, imageHash: vanilla.imageHash,
+                        description: vanilla.description, aliases: vanilla.aliases, implications: vanilla.implications, pixivTags: functions.util.filterNulls(vanilla.pixivTags),
+                        website: vanilla.website, social: vanilla.social, twitter: vanilla.twitter, fandom: vanilla.fandom, wikipedia: vanilla.wikipedia, danbooruTag: vanilla.danbooruTag, r18: vanilla.r18, featuredPost: vanilla.featuredPost?.postID, imageChanged: false, changes: null})
+                    if (image?.[0] && imageFilename) {
+                        if (imgChange) {
+                            const imagePath = functions.link.getTagHistoryPath(key, 2, imageFilename)
+                            const buffer = Buffer.from(Object.values(image))
+                            await serverFunctions.files.uploadFile(imagePath, buffer, false)
+                            imageFilename = imagePath
+                        }
+                    }
+                    await sql.history.insertTagHistory({username: sessionUsername, tag: targetTag, key, type: updated.type, image: imageFilename, imageHash: updated.imageHash,
+                    description: updated.description, aliases: functions.util.filterNulls(updatedAliases), implications: functions.util.filterNulls(updatedImplications), pixivTags: functions.util.filterNulls(updated.pixivTags),
+                    website: updated.website, social: updated.social, twitter: updated.twitter, fandom: updated.fandom, wikipedia: updated.wikipedia, danbooruTag: updated.danbooruTag, r18: updated.r18, featuredPost: updated.featuredPost?.postID,
+                    imageChanged: imgChange, changes, reason})
                 } else {
-                    vanilla.image = imgChange ? null : imageFilename
-                }
-                await sql.history.insertTagHistory({username: tagObj.creator, tag: targetTag, key: vanilla.tag, type: vanilla.type, image: vanilla.image, imageHash: vanilla.imageHash,
-                    description: vanilla.description, aliases: vanilla.aliases, implications: vanilla.implications, pixivTags: functions.util.filterNulls(vanilla.pixivTags),
-                    website: vanilla.website, social: vanilla.social, twitter: vanilla.twitter, fandom: vanilla.fandom, wikipedia: vanilla.wikipedia, danbooruTag: vanilla.danbooruTag, r18: vanilla.r18, featuredPost: vanilla.featuredPost?.postID, imageChanged: false, changes: null})
-                if (image?.[0] && imageFilename) {
-                    if (imgChange) {
-                        const imagePath = functions.link.getTagHistoryPath(key, 2, imageFilename)
-                        const buffer = Buffer.from(Object.values(image))
-                        await serverFunctions.files.uploadFile(imagePath, buffer, false)
-                        imageFilename = imagePath
+                    if (imgChange && vanillaImageBuffer?.length && tagObj.image && !tagHistory[0].image?.startsWith("history/tag/")) {
+                        const previous = functions.link.getTagHistoryPath(targetTag, nextKey++, tagObj.image)
+                        await serverFunctions.files.uploadFile(previous, vanillaImageBuffer, false)
+                        await sql.history.archiveTagImage(targetTag, previous)
                     }
-                }
-                await sql.history.insertTagHistory({username: req.session.username, tag: targetTag, key, type: updated.type, image: imageFilename, imageHash: updated.imageHash,
-                description: updated.description, aliases: functions.util.filterNulls(updatedAliases), implications: functions.util.filterNulls(updatedImplications), pixivTags: functions.util.filterNulls(updated.pixivTags), 
-                website: updated.website, social: updated.social, twitter: updated.twitter, fandom: updated.fandom, wikipedia: updated.wikipedia, danbooruTag: updated.danbooruTag, r18: updated.r18, featuredPost: updated.featuredPost?.postID,
-                imageChanged: imgChange, changes, reason})
-            } else {
-                if (imgChange && vanillaImageBuffer?.length && tagObj.image && !tagHistory[0].image?.startsWith("history/tag/")) {
-                    const previous = functions.link.getTagHistoryPath(targetTag, nextKey++, tagObj.image)
-                    await serverFunctions.files.uploadFile(previous, vanillaImageBuffer, false)
-                    await sql.history.archiveTagImage(targetTag, previous)
-                }
-                if (image?.[0] && imageFilename) {
-                    if (imgChange) {
-                        const imagePath = functions.link.getTagHistoryPath(key, nextKey, imageFilename)
-                        const buffer = Buffer.from(Object.values(image))
-                        await serverFunctions.files.uploadFile(imagePath, buffer, false)
-                        imageFilename = imagePath
+                    if (image?.[0] && imageFilename) {
+                        if (imgChange) {
+                            const imagePath = functions.link.getTagHistoryPath(key, nextKey, imageFilename)
+                            const buffer = Buffer.from(Object.values(image))
+                            await serverFunctions.files.uploadFile(imagePath, buffer, false)
+                            imageFilename = imagePath
+                        }
                     }
+                    await sql.history.insertTagHistory({username: sessionUsername, tag: targetTag, key, type: updated.type, image: imageFilename, imageHash: updated.imageHash,
+                    description: updated.description, aliases: functions.util.filterNulls(updatedAliases), implications: functions.util.filterNulls(updatedImplications), pixivTags: functions.util.filterNulls(updated.pixivTags),
+                    website: updated.website, social: updated.social, twitter: updated.twitter, fandom: updated.fandom, wikipedia: updated.wikipedia, danbooruTag: updated.danbooruTag,
+                    r18: updated.r18, featuredPost: updated.featuredPost?.postID, imageChanged: imgChange, changes, reason})
                 }
-                await sql.history.insertTagHistory({username: req.session.username, tag: targetTag, key, type: updated.type, image: imageFilename, imageHash: updated.imageHash,
-                description: updated.description, aliases: functions.util.filterNulls(updatedAliases), implications: functions.util.filterNulls(updatedImplications), pixivTags: functions.util.filterNulls(updated.pixivTags), 
-                website: updated.website, social: updated.social, twitter: updated.twitter, fandom: updated.fandom, wikipedia: updated.wikipedia, danbooruTag: updated.danbooruTag, 
-                r18: updated.r18, featuredPost: updated.featuredPost?.postID, imageChanged: imgChange, changes, reason})
-            }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -450,13 +453,16 @@ const TagRoutes = (app: Express) => {
             const posts = await sql.tag.tagPosts(tag)
             const postIDs = posts.map((p) => p.postID)
             const preservePostIDs = posts.filter((p) => p.tags.includes(aliasTo)).map((p) => p.postID)
-            const characterNoteIDs = await sql.note.renameCharacterNotes(tag, aliasTo)
-            const sourceData = JSON.stringify({...tagObj, preservePostIDs, characterNoteIDs})
-            let targetUser = username ? username : req.session.username
-            if (!silent) await sql.tag.insertAliasHistory(targetUser, tag, aliasTo, "alias", postIDs, sourceData, reason)
-            await sql.tag.renameTagMap(tag, aliasTo)
-            await serverFunctions.tags.deleteTag(tagObj)
-            if (!skipAliasing) await sql.tag.bulkInsertAliases(aliasTo, [tag])
+            const sessionUsername = req.session.username
+            await sql.transaction(async () => {
+                const characterNoteIDs = await sql.note.renameCharacterNotes(tag, aliasTo)
+                const sourceData = JSON.stringify({...tagObj, preservePostIDs, characterNoteIDs})
+                let targetUser = username ? username : sessionUsername
+                if (!silent) await sql.tag.insertAliasHistory(targetUser, tag, aliasTo, "alias", postIDs, sourceData, reason)
+                await sql.tag.renameTagMap(tag, aliasTo)
+                await serverFunctions.tags.deleteTag(tagObj)
+                if (!skipAliasing) await sql.tag.bulkInsertAliases(aliasTo, [tag])
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -477,19 +483,22 @@ const TagRoutes = (app: Express) => {
             const sourceData = aliasHistory.sourceData
             const affectedPosts = aliasHistory.affectedPosts || []
 
-            await sql.tag.bulkDeleteAliases(aliasTo, [tag])
-            await sql.tag.insertTagFromData(sourceData)
-            const aliases = functions.util.filterNulls(sourceData.aliases).map((a) => a.alias)
-            const implications = functions.util.filterNulls(sourceData.implications).map((i) => i.implication)
-            await sql.tag.bulkInsertAliases(tag, aliases)
-            await sql.tag.bulkInsertImplications(tag, implications)
-            const preservePostIDs = new Set(sourceData.preservePostIDs)
-            for (const postID of affectedPosts) {
-                if (!preservePostIDs.has(postID)) await sql.tag.deleteTagMap(postID, [aliasTo])
-                await sql.tag.insertTagMap(postID, [tag])
-            }
-            await sql.note.renameCharacterNotes(aliasTo, tag, sourceData.characterNoteIDs)
-            await sql.tag.insertAliasHistory(req.session.username, tag, aliasTo, "undo alias", affectedPosts, sourceData)
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.tag.bulkDeleteAliases(aliasTo, [tag])
+                await sql.tag.insertTagFromData(sourceData)
+                const aliases = functions.util.filterNulls(sourceData.aliases).map((a) => a.alias)
+                const implications = functions.util.filterNulls(sourceData.implications).map((i) => i.implication)
+                await sql.tag.bulkInsertAliases(tag, aliases)
+                await sql.tag.bulkInsertImplications(tag, implications)
+                const preservePostIDs = new Set(sourceData.preservePostIDs)
+                for (const postID of affectedPosts) {
+                    if (!preservePostIDs.has(postID)) await sql.tag.deleteTagMap(postID, [aliasTo])
+                    await sql.tag.insertTagMap(postID, [tag])
+                }
+                await sql.note.renameCharacterNotes(aliasTo, tag, sourceData.characterNoteIDs)
+                await sql.tag.insertAliasHistory(username, tag, aliasTo, "undo alias", affectedPosts, sourceData)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -510,13 +519,16 @@ const TagRoutes = (app: Express) => {
             const affectedPosts = implicationHistory.affectedPosts || []
 
             const posts = await sql.search.posts(affectedPosts)
-            await sql.tag.bulkDeleteImplications(tag, [implication])
-            for (const post of posts) {
-                if (post.tags.includes(implication)) {
-                    await sql.tag.deleteTagMap(post.postID, [implication])
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.tag.bulkDeleteImplications(tag, [implication])
+                for (const post of posts) {
+                    if (post.tags.includes(implication)) {
+                        await sql.tag.deleteTagMap(post.postID, [implication])
+                    }
                 }
-            }
-            await sql.tag.insertImplicationHistory(req.session.username, tag, implication, "undo implication", affectedPosts)
+                await sql.tag.insertImplicationHistory(username, tag, implication, "undo implication", affectedPosts)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -537,13 +549,16 @@ const TagRoutes = (app: Express) => {
             const affectedPosts = implicationHistory.affectedPosts || []
 
             const posts = await sql.search.posts(affectedPosts)
-            await sql.tag.bulkInsertImplications(tag, [implication])
-            for (const post of posts) {
-                if (!post.tags.includes(implication)) {
-                    await sql.tag.insertTagMap(post.postID, [implication])
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.tag.bulkInsertImplications(tag, [implication])
+                for (const post of posts) {
+                    if (!post.tags.includes(implication)) {
+                        await sql.tag.insertTagMap(post.postID, [implication])
+                    }
                 }
-            }
-            await sql.tag.insertImplicationHistory(req.session.username, tag, implication, "implication", affectedPosts)
+                await sql.tag.insertImplicationHistory(username, tag, implication, "implication", affectedPosts)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -602,14 +617,16 @@ const TagRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!username) return void res.status(400).send("Bad username")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
-            await sql.request.deleteTagDeleteRequest(username, tag)
-            if (accepted) {
-                let message = `Tag deletion request on ${functions.config.getDomain()}/tag/${encodeURIComponent(tag)} has been approved. Thanks!`
-                await serverFunctions.systemMessage(username, "Notice: Tag deletion request has been approved", message)
-            } else {
-                let message = `Tag deletion request on ${functions.config.getDomain()}/tag/${encodeURIComponent(tag)} has been rejected. This tag can stay up. Thanks!`
-                // await serverFunctions.systemMessage(username, "Notice: Tag deletion request has been rejected", message)
-            }
+            await sql.transaction(async () => {
+                await sql.request.deleteTagDeleteRequest(username, tag)
+                if (accepted) {
+                    let message = `Tag deletion request on ${functions.config.getDomain()}/tag/${encodeURIComponent(tag)} has been approved. Thanks!`
+                    await serverFunctions.systemMessage(username, "Notice: Tag deletion request has been approved", message)
+                } else {
+                    let message = `Tag deletion request on ${functions.config.getDomain()}/tag/${encodeURIComponent(tag)} has been rejected. This tag can stay up. Thanks!`
+                    // await serverFunctions.systemMessage(username, "Notice: Tag deletion request has been rejected", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -655,14 +672,16 @@ const TagRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!username) return void res.status(400).send("Bad username")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
-            await sql.request.deleteAliasRequest(username, tag)
-            if (accepted) {
-                let message = `Tag alias request on ${tag} -> ${aliasTo} has been approved. Thanks!`
-                await serverFunctions.systemMessage(username, "Notice: Tag alias request has been approved", message)
-            } else {
-                let message = `Tag alias request on ${tag} -> ${aliasTo} has been rejected. This tag can continue to be on its own. Thanks!`
-                // await serverFunctions.systemMessage(username, "Notice: Tag alias request has been rejected", message)
-            }
+            await sql.transaction(async () => {
+                await sql.request.deleteAliasRequest(username, tag)
+                if (accepted) {
+                    let message = `Tag alias request on ${tag} -> ${aliasTo} has been approved. Thanks!`
+                    await serverFunctions.systemMessage(username, "Notice: Tag alias request has been approved", message)
+                } else {
+                    let message = `Tag alias request on ${tag} -> ${aliasTo} has been rejected. This tag can continue to be on its own. Thanks!`
+                    // await serverFunctions.systemMessage(username, "Notice: Tag alias request has been rejected", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -746,14 +765,16 @@ const TagRoutes = (app: Express) => {
             if (!username) return void res.status(400).send("Bad username")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
             if (image) await serverFunctions.files.deleteUnverifiedFile(image)
-            await sql.request.deleteTagEditRequest(username, tag)
-            if (accepted) {
-                let message = `Tag edit request on ${functions.config.getDomain()}/tag/${encodeURIComponent(tag)} has been approved. Thanks for the contribution!`
-                await serverFunctions.systemMessage(username, "Notice: Tag edit request has been approved", message)
-            } else {
-                let message = `Tag edit request on ${functions.config.getDomain()}/tag/${encodeURIComponent(tag)} has been rejected. The original tag details can stay. Thanks!`
-                // await serverFunctions.systemMessage(username, "Notice: Tag edit request has been rejected", message)
-            }
+            await sql.transaction(async () => {
+                await sql.request.deleteTagEditRequest(username, tag)
+                if (accepted) {
+                    let message = `Tag edit request on ${functions.config.getDomain()}/tag/${encodeURIComponent(tag)} has been approved. Thanks for the contribution!`
+                    await serverFunctions.systemMessage(username, "Notice: Tag edit request has been approved", message)
+                } else {
+                    let message = `Tag edit request on ${functions.config.getDomain()}/tag/${encodeURIComponent(tag)} has been rejected. The original tag details can stay. Thanks!`
+                    // await serverFunctions.systemMessage(username, "Notice: Tag edit request has been rejected", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -850,21 +871,24 @@ const TagRoutes = (app: Express) => {
             if (!implyTag) return void res.status(400).send("Bad implyTo")
             const tags = await sql.tag.wildcardTags(wildcard.replaceAll("*", ""), implyTag.type)
 
-            for (const tag of tags) {
-                const oldImplications = functions.util.filterNulls(tag.implications).map((i) => i.implication)
-                if (oldImplications.includes(implyTag.tag)) continue
-                const toAdd = [implyTag.tag]
+            const username = req.session.username
+            await sql.transaction(async () => {
+                for (const tag of tags) {
+                    const oldImplications = functions.util.filterNulls(tag.implications).map((i) => i.implication)
+                    if (oldImplications.includes(implyTag.tag)) continue
+                    const toAdd = [implyTag.tag]
 
-                const posts = await sql.tag.tagPosts(tag.tag)
-                const postIDs = posts.filter((p) => !p.tags.includes(implyTag.tag)).map((p) => p.postID)
+                    const posts = await sql.tag.tagPosts(tag.tag)
+                    const postIDs = posts.filter((p) => !p.tags.includes(implyTag.tag)).map((p) => p.postID)
 
-                await sql.tag.bulkInsertImplications(tag.tag, toAdd)
+                    await sql.tag.bulkInsertImplications(tag.tag, toAdd)
 
-                for (const implication of toAdd) {
-                    await sql.tag.insertImplicationHistory(req.session.username, tag.tag, implication, "implication", postIDs, null)
+                    for (const implication of toAdd) {
+                        await sql.tag.insertImplicationHistory(username, tag.tag, implication, "implication", postIDs, null)
+                    }
+                    await serverFunctions.tags.updateImplications(posts, toAdd)
                 }
-                await serverFunctions.tags.updateImplications(posts, toAdd)
-            }
+            })
 
             res.status(200).send("Success")
         } catch (e) {
@@ -879,9 +903,11 @@ const TagRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!tags?.length) return void res.status(400).send("Bad tags")
             if (!permissions.isAdmin(req.session)) return void res.status(403).end()
-            for (const tag of tags) {
-                await sql.tag.insertBlockedTag(tag)
-            }
+            await sql.transaction(async () => {
+                for (const tag of tags) {
+                    await sql.tag.insertBlockedTag(tag)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -895,9 +921,11 @@ const TagRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!tags?.length) return void res.status(400).send("Bad tags")
             if (!permissions.isAdmin(req.session)) return void res.status(403).end()
-            for (const tag of tags) {
-                await sql.tag.deleteBlockedTag(tag)
-            }
+            await sql.transaction(async () => {
+                for (const tag of tags) {
+                    await sql.tag.deleteBlockedTag(tag)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -948,8 +976,10 @@ const TagRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!permissions.isAdmin(req.session)) return void res.status(403).end()
 
-            await sql.tag.insertTag(tag, type)
-            if (description !== undefined) await sql.tag.updateTag(tag, "description", description)
+            await sql.transaction(async () => {
+                await sql.tag.insertTag(tag, type)
+                if (description !== undefined) await sql.tag.updateTag(tag, "description", description)
+            })
             
             res.status(200).send("Success")
         } catch (e) {

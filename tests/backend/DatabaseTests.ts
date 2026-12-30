@@ -6,8 +6,67 @@
 
 import assert from "assert/strict"
 import {test} from "../Test.ts"
-import {post, rows, one, sql} from "../Helpers.ts"
+import {post, rows, one, sql, services} from "../Helpers.ts"
 import {setTimeout as delay} from "timers/promises"
+
+test("Database: nested calls share a transaction and concurrent callers stay separate", async () => {
+    const identity = () => one("SELECT pg_backend_pid() AS pid, txid_current() AS id")
+    const run = async () => {
+        return await sql.transaction(async () => {
+            const first = await identity()
+            assert.deepEqual(await sql.transaction(identity), first)
+            return first
+        })
+    }
+    const [left, right] = await Promise.all([run(), run()])
+    assert.notEqual(left.id, right.id)
+})
+
+test("Database: transactional reads see pending writes without publishing them to the cache", async () => {
+    const read = () => sql.cacheRead("test:transaction", {}, () => sql.run(
+        "SELECT bio FROM users WHERE username = 'alice'", "test:bio"), 60, ["users"])
+    const original = await read()
+    await assert.rejects(sql.transaction(async () => {
+        await sql.user.updateUser("alice", "bio", "Pending")
+        await sql.transaction(async () => {
+            await sql.tag.insertTag("rose", "tag")
+            assert.deepEqual(await read(), [{bio: "Pending"}])
+        })
+        throw new Error("Cancel changes")
+    }), /Cancel changes/)
+    assert.deepEqual(await read(), original)
+    assert.deepEqual(await rows("SELECT tag FROM tags"), [])
+    await sql.transaction(async () => {
+        await sql.user.updateUser("alice", "bio", "Committed")
+    })
+    assert.deepEqual(await read(), [{bio: "Committed"}])
+})
+
+test("Database: catching a nested failure cannot commit partial changes", async () => {
+    const failure = new Error("Failed to finish")
+    await assert.rejects(sql.transaction(async () => {
+        await sql.tag.insertTag("rose", "tag")
+        await assert.rejects(sql.transaction(async () => {
+            await sql.tag.insertTag("plant", "tag")
+            throw failure
+        }), failure)
+    }), failure)
+    assert.deepEqual(await rows("SELECT tag FROM tags"), [])
+})
+
+test("Database: deleting an uploader removes credentials and preserves post ownership", async () => {
+    const postID = await post()
+    const user = await sql.user.user("alice")
+    assert.ok(user)
+    await sql.token.insertAPIKey(user.username, "old-key")
+    await services.users.deleteUser(user)
+    assert.equal(await sql.token.apiKey("old-key"), undefined)
+    const {uploader} = await one(`SELECT uploader FROM posts WHERE "postID" = $1`, postID)
+    assert.notEqual(uploader, user.username)
+    const deleted = await sql.user.user(uploader)
+    assert.equal(deleted?.role, "deleted")
+    assert.equal(deleted?.password, null)
+})
 
 test("Database: reapplies the schema", async () => {
     const postID = await post()

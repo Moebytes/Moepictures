@@ -93,11 +93,15 @@ const ThreadRoutes = (app: Express) => {
             if (badTitle) return void res.status(400).send("Bad title")
             const badContent = functions.validation.validateThread(content, enLocale)
             if (badContent) return void res.status(400).send("Bad content")
-            const threadID = await sql.thread.insertThread(req.session.username, title, content, r18)
+            const username = req.session.username
+            const threadID = await sql.transaction(async () => {
+                const threadID = await sql.thread.insertThread(username, title, content, r18)
+                await sql.thread.bulkUpdateReads(threadID, false, username)
+                const postCount = await sql.thread.postCount(username)
+                await sql.user.updateUser(username, "postCount", postCount)
+                return threadID
+            })
             pushMentionNotification(content, threadID)
-            await sql.thread.bulkUpdateReads(threadID, false, req.session.username)
-            const postCount = await sql.thread.postCount(req.session.username)
-            await sql.user.updateUser(req.session.username, "postCount", postCount)
             res.status(200).send(threadID)
         } catch (e) {
             console.log(e)
@@ -119,11 +123,14 @@ const ThreadRoutes = (app: Express) => {
             if (thread.creator !== req.session.username) {
                 if (!permissions.isMod(req.session)) return void res.status(403).send("No permission to edit")
             }
-            await sql.thread.updateThread(threadID, "title", title)
-            await sql.thread.updateThread(threadID, "content", content)
-            await sql.thread.updateThread(threadID, "r18", r18)
-            await sql.thread.updateThread(threadID, "updater", req.session.username)
-            await sql.thread.updateThread(threadID, "updatedDate", new Date().toISOString())
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.thread.updateThread(threadID, "title", title)
+                await sql.thread.updateThread(threadID, "content", content)
+                await sql.thread.updateThread(threadID, "r18", r18)
+                await sql.thread.updateThread(threadID, "updater", username)
+                await sql.thread.updateThread(threadID, "updatedDate", new Date().toISOString())
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -153,9 +160,11 @@ const ThreadRoutes = (app: Express) => {
             if (thread.creator !== req.session.username) {
                 if (!permissions.isMod(req.session)) return void res.status(403).send("No permission to delete")
             }
-            await sql.thread.deleteThread(threadID)
-            const postCount = await sql.thread.postCount(thread.creator)
-            await sql.user.updateUser(thread.creator, "postCount", postCount)
+            await sql.transaction(async () => {
+                await sql.thread.deleteThread(threadID)
+                const postCount = await sql.thread.postCount(thread.creator)
+                await sql.user.updateUser(thread.creator, "postCount", postCount)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -206,13 +215,17 @@ const ThreadRoutes = (app: Express) => {
             const thread = await sql.thread.thread(threadID)
             if (!thread) return void res.status(400).send("Invalid threadID")
             if (thread.locked && !permissions.isMod(req.session)) return void res.status(400).send("Thread is locked")
-            const replyID = await sql.thread.insertReply(threadID, req.session.username, content, r18)
-            await sql.thread.updateThread(threadID, "updater", req.session.username)
-            await sql.thread.updateThread(threadID, "updatedDate", new Date().toISOString())
+            const username = req.session.username
+            const replyID = await sql.transaction(async () => {
+                const replyID = await sql.thread.insertReply(threadID, username, content, r18)
+                await sql.thread.updateThread(threadID, "updater", username)
+                await sql.thread.updateThread(threadID, "updatedDate", new Date().toISOString())
+                await sql.thread.bulkUpdateReads(threadID, false, username)
+                const postCount = await sql.thread.postCount(username)
+                await sql.user.updateUser(username, "postCount", postCount)
+                return replyID
+            })
             pushMentionNotification(content, threadID, replyID)
-            await sql.thread.bulkUpdateReads(threadID, false, req.session.username)
-            const postCount = await sql.thread.postCount(req.session.username)
-            await sql.user.updateUser(req.session.username, "postCount", postCount)
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -260,10 +273,13 @@ const ThreadRoutes = (app: Express) => {
             if (reply.creator !== req.session.username) {
                 if (!permissions.isMod(req.session)) return void res.status(403).send("No permission to edit")
             }
-            await sql.thread.updateReply(replyID, "content", content)
-            await sql.thread.updateReply(replyID, "updater", req.session.username)
-            await sql.thread.updateReply(replyID, "updatedDate", new Date().toISOString())
-            await sql.thread.updateReply(replyID, "r18", r18)
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.thread.updateReply(replyID, "content", content)
+                await sql.thread.updateReply(replyID, "updater", username)
+                await sql.thread.updateReply(replyID, "updatedDate", new Date().toISOString())
+                await sql.thread.updateReply(replyID, "r18", r18)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -284,23 +300,25 @@ const ThreadRoutes = (app: Express) => {
             if (reply.creator !== req.session.username) {
                 if (!permissions.isMod(req.session)) return void res.status(403).send("No permission to delete")
             }
-            const replies = await sql.thread.replies(threadID)
-            const lastReply = replies[replies.length - 1]
-            if (lastReply.replyID === reply.replyID) {
-                await sql.thread.deleteReply(replyID)
-                const penultReply = replies[replies.length - 2]
-                if (penultReply) {
-                    await sql.thread.updateThread(threadID, "updater", penultReply.creator)
-                    await sql.thread.updateThread(threadID, "updatedDate", penultReply.createDate)
+            await sql.transaction(async () => {
+                const replies = await sql.thread.replies(threadID)
+                const lastReply = replies[replies.length - 1]
+                if (lastReply.replyID === reply.replyID) {
+                    await sql.thread.deleteReply(replyID)
+                    const penultReply = replies[replies.length - 2]
+                    if (penultReply) {
+                        await sql.thread.updateThread(threadID, "updater", penultReply.creator)
+                        await sql.thread.updateThread(threadID, "updatedDate", penultReply.createDate)
+                    } else {
+                        await sql.thread.updateThread(threadID, "updater", thread.creator)
+                        await sql.thread.updateThread(threadID, "updatedDate", thread.createDate)
+                    }
                 } else {
-                    await sql.thread.updateThread(threadID, "updater", thread.creator)
-                    await sql.thread.updateThread(threadID, "updatedDate", thread.createDate)
+                    await sql.thread.deleteReply(replyID)
                 }
-            } else {
-                await sql.thread.deleteReply(replyID)
-            }
-            const postCount = await sql.thread.postCount(reply.creator)
-            await sql.user.updateUser(reply.creator, "postCount", postCount)
+                const postCount = await sql.thread.postCount(reply.creator)
+                await sql.user.updateUser(reply.creator, "postCount", postCount)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -346,17 +364,19 @@ const ThreadRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!reportID) return void res.status(400).send("Bad reportID")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
-            await sql.report.deleteThreadReport(reportID)
-            if (accepted) {
-                let message = `Thread report on ${functions.config.getDomain()}/thread/${id} was accepted. The thread posted by ${username} was removed.`
-                await serverFunctions.systemMessage(reporter, "Report: Thread report has been accepted", message)
-                
-                let message2 = `The thread you posted on ${functions.config.getDomain()}/thread/${id} was removed for breaking the rules.`
-                await serverFunctions.systemMessage(username, "Notice: Thread has been removed", message2)
-            } else {
-                let message = `Thread report on ${functions.config.getDomain()}/thread/${id} has been dismissed. The thread posted by ${username} is ok.`
-                // await serverFunctions.systemMessage(reporter, "Report: Thread report has been dismissed", message)
-            }
+            await sql.transaction(async () => {
+                await sql.report.deleteThreadReport(reportID)
+                if (accepted) {
+                    let message = `Thread report on ${functions.config.getDomain()}/thread/${id} was accepted. The thread posted by ${username} was removed.`
+                    await serverFunctions.systemMessage(reporter, "Report: Thread report has been accepted", message)
+
+                    let message2 = `The thread you posted on ${functions.config.getDomain()}/thread/${id} was removed for breaking the rules.`
+                    await serverFunctions.systemMessage(username, "Notice: Thread has been removed", message2)
+                } else {
+                    let message = `Thread report on ${functions.config.getDomain()}/thread/${id} has been dismissed. The thread posted by ${username} is ok.`
+                    // await serverFunctions.systemMessage(reporter, "Report: Thread report has been dismissed", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -370,17 +390,19 @@ const ThreadRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!reportID) return void res.status(400).send("Bad threadID")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
-            await sql.report.deleteReplyReport(reportID)
-            if (accepted) {
-                let message = `Reply report on ${functions.config.getDomain()}/thread/${id} was accepted. The reply posted by ${username} was removed.`
-                await serverFunctions.systemMessage(reporter, "Report: Reply report has been accepted", message)
-                
-                let message2 = `The reply you posted on ${functions.config.getDomain()}/thread/${id} was removed for breaking the rules.`
-                await serverFunctions.systemMessage(username, "Notice: Reply has been removed", message2)
-            } else {
-                let message = `Reply report on ${functions.config.getDomain()}/thread/${id} has been dismissed. The reply posted by ${username} is ok.`
-                // await serverFunctions.systemMessage(reporter, "Report: Reply report has been dismissed", message)
-            }
+            await sql.transaction(async () => {
+                await sql.report.deleteReplyReport(reportID)
+                if (accepted) {
+                    let message = `Reply report on ${functions.config.getDomain()}/thread/${id} was accepted. The reply posted by ${username} was removed.`
+                    await serverFunctions.systemMessage(reporter, "Report: Reply report has been accepted", message)
+
+                    let message2 = `The reply you posted on ${functions.config.getDomain()}/thread/${id} was removed for breaking the rules.`
+                    await serverFunctions.systemMessage(username, "Notice: Reply has been removed", message2)
+                } else {
+                    let message = `Reply report on ${functions.config.getDomain()}/thread/${id} has been dismissed. The reply posted by ${username} is ok.`
+                    // await serverFunctions.systemMessage(reporter, "Report: Reply report has been dismissed", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
