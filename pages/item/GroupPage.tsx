@@ -58,11 +58,11 @@ const GroupPage: React.FunctionComponent = () => {
     const {revertGroupHistoryID, revertGroupHistoryFlag} = useGroupDialogSelector()
     const {setNavigationPosts} = useCacheActions()
     const [deleteMode, setDeleteMode] = useState(false)
-    const [historyID, setHistoryID] = useState(null as string | null)
     const [group, setGroup] = useState(null as GroupPosts | null)
     const [listItems, setListItems] = useState([] as {id: number, item: GroupItem, jsx: React.ReactElement}[])
     const navigate = useNavigate()
     const location = useLocation()
+    const historyID = new URLSearchParams(location.search).get("history")
     const {group: slug} = useParams() as {group: string}
     const [page, setPage] = useState(getPageNumber(location.search))
     const [query, setQuery] = useState(new URLSearchParams(location.search).get("query") ?? "")
@@ -79,8 +79,6 @@ const GroupPage: React.FunctionComponent = () => {
         setRelative(false)
         setActiveDropdown("none")
         setSidebarText("")
-        const historyParam = new URLSearchParams(window.location.search).get("history")
-        setHistoryID(historyParam)
     }, [location])
 
     useEffect(() => {
@@ -315,7 +313,6 @@ const GroupPage: React.FunctionComponent = () => {
 
     const currentHistory = (key?: string) => {
         navigate(`/group/${key ? key : slug}`)
-        setHistoryID(null)
     }
 
     const revertGroupHistory = async () => {

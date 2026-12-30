@@ -35,7 +35,16 @@ export default defineConfig({
 
             if (obfuscator) {
                 config.plugins = config.plugins || []
-                config.plugins.push(new WebpackObfuscator())
+                config.plugins.push(new WebpackObfuscator({
+                    target: "browser-no-eval",
+                    identifierNamesGenerator: "mangled-shuffled",
+                    renameProperties: false,
+                    stringArrayEncoding: ["base64"],
+                    stringArrayRotate: false,
+                    stringArrayThreshold: 0.15,
+                    reservedStrings: ["^.{100,}"],
+                    forceTransformStrings: ["^_0x[0-9a-f]+$", "^aes-", "^sha256$", "^base64$"]
+                }, ["**/*", "!static/js/index.js"]))
             }
 
             return config

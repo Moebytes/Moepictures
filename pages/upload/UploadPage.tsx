@@ -64,7 +64,6 @@ import "./styles/uploadpage.less"
 
 let enterLinksTimer: ReturnType<typeof setTimeout> | undefined
 let saucenaoTimeout = false
-let tagsTimer: ReturnType<typeof setTimeout> | undefined
 let caretPosition = 0
 
 interface Props {
@@ -994,7 +993,7 @@ const UploadPage: React.FunctionComponent<Props> = (props) => {
             artists,
             characters,
             series,
-            newTags,
+            newTags: await getNewTags(),
             tags,
             tagGroups,
             duplicates: dupPosts.length ? true : false
@@ -1205,26 +1204,19 @@ const UploadPage: React.FunctionComponent<Props> = (props) => {
     }
 
     useEffect(() => {
-        updateTags()
+        const timer = setTimeout(async () => {
+            setNewTags(await getNewTags())
+        }, 500)
+        return () => clearTimeout(timer)
     }, [rawTags, session])
 
-    const updateTags = async () => {
+    const getNewTags = async () => {
         const {tags} = functions.tag.parseTagGroups(functions.util.cleanHTML(rawTags))
-        clearTimeout(tagsTimer)
-        tagsTimer = setTimeout(async () => {
-            if (!tags?.[0]) return setNewTags([])
-            const tagMap = await functions.cache.tagCountsCache(session, setSessionFlag)
-            let notExists = [] as UploadTag[]
-            for (let i = 0; i < tags.length; i++) {
-                const exists = tagMap[tags[i]]
-                if (!exists) notExists.push({tag: tags[i], description: `${functions.util.toProperCase(tags[i]).replaceAll("-", " ")}.`})
-            }
-            for (let i = 0; i < notExists.length; i++) {
-                const index = newTags.findIndex((t) => t.tag === notExists[i].tag)
-                if (index !== -1) notExists[i] = newTags[index]
-            }
-            setNewTags(notExists)
-        }, 500)
+        if (!tags.length) return []
+        const tagMap = await functions.cache.tagCountsCache(session, setSessionFlag)
+        return tags.filter((tag) => !tagMap[tag]).map((tag) => {
+            return newTags.find((item) => item.tag === tag) || {tag, description: functions.util.toProperCase(tag).replaceAll("-", " ") + "."}
+        })
     }
 
     const generateTagsJSX = () => {

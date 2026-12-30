@@ -124,7 +124,7 @@ const MailPage: React.FunctionComponent = (props) => {
 
     const infiniteQuery = useSearchMessagesInfiniteQuery(
         {query, sort: functions.validation.parseSort(sortType, sortReverse), hideSystem, refreshKey},
-        {skip: !scroll, initialPageParam: {offset: (page - 1) * pageAmount, limit}}
+        {skip: !session.username || !scroll, initialPageParam: {offset: (page - 1) * pageAmount, limit}}
     )
 
     const batchSize = Math.max(pageAmount, Math.floor(limit / pageAmount) * pageAmount)
@@ -134,7 +134,7 @@ const MailPage: React.FunctionComponent = (props) => {
     const pageQuery = useSearchMessagesPageQuery(
         {query, sort: functions.validation.parseSort(sortType, sortReverse), hideSystem,
         offset: batchOffset, refreshKey},
-        {skip: scroll}
+        {skip: !session.username || scroll}
     )
 
     const items = useMemo(() => {
@@ -240,6 +240,7 @@ const MailPage: React.FunctionComponent = (props) => {
     }
 
     const getReadButtons = () => {
+        if (!session.username) return null
         const style = {marginLeft: mobile ? "0px" : "15px", marginRight: mobile ? "15px" : "0px", marginTop: mobile ? "10px" : "0px"}
         return (
             <div className="item-button-container" style={{marginLeft: "0px", justifyContent: "flex-start"}} onMouseEnter={() => setEnableDrag(false)} onMouseLeave={() => setEnableDrag(true)}>

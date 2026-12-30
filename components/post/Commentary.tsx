@@ -40,6 +40,7 @@ const Commentary: React.FunctionComponent<Props> = (props) => {
                 setText(props.translated)
             } else {
                 if (!translatedText) {
+                    if (!session.csrfToken) return
                     functions.http.post("/api/misc/translate", [props.text], session, setSessionFlag).then((r) => {
                         setTranslatedText(r[0])
                         setText(r[0])

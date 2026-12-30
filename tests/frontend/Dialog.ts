@@ -67,6 +67,7 @@ export const favgroupAction = async (t: Context, action: "Add" | "Edit" | "Remap
 
 export const editTranslation = async (t: Context, api: Client, postID: string) => {
     const page = await open(t, api, "/post/" + postID + "/garden?order=2", "notes")
+    await page.locator(".titlebar-user-text").waitFor()
     const buttons = page.locator(".note-editor-button")
     // Switch to drawing mode before editing the note.
     await buttons.nth(9).dispatchEvent("click")
