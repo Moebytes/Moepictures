@@ -157,10 +157,13 @@ const NoteRoutes = (app: Express) => {
             if (!post) return void res.status(400).send("Invalid post ID")
             if (post.locked && !permissions.isMod(req.session)) return void res.status(403).send("Unauthorized")
 
-            const notes = await sql.note.notes(postID, order)
-            await insertNotes(notes, data, {postID, order, username: req.session.username})
-            const {addedEntries, removedEntries, styleChanged} = functions.compare.parseNoteChanges(notes, data)
-            await sql.history.insertNoteHistory({postID, order, updater: req.session.username, notes: JSON.stringify(data), styleChanged, addedEntries, removedEntries, reason})
+            const username = req.session.username
+            await sql.transaction(async () => {
+                const notes = await sql.note.notes(postID, order)
+                await insertNotes(notes, data, {postID, order, username})
+                const {addedEntries, removedEntries, styleChanged} = functions.compare.parseNoteChanges(notes, data)
+                await sql.history.insertNoteHistory({postID, order, updater: username, notes: JSON.stringify(data), styleChanged, addedEntries, removedEntries, reason})
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -181,15 +184,18 @@ const NoteRoutes = (app: Express) => {
             if (!post) return void res.status(400).send("Invalid post ID")
             if (post.locked && !permissions.isMod(req.session)) return void res.status(403).send("Unauthorized")
 
-            const notes = await sql.note.notes(postID, order)
-            await insertNotes(notes, data, {postID, order, username: req.session.username})
+            const username = req.session.username
+            await sql.transaction(async () => {
+                const notes = await sql.note.notes(postID, order)
+                await insertNotes(notes, data, {postID, order, username})
 
-            if (permissions.isMod(req.session)) {
-                if (silent) return void res.status(200).send("Success")
-            }
-        
-            const {addedEntries, removedEntries, styleChanged} = functions.compare.parseNoteChanges(notes, data)
-            await sql.history.insertNoteHistory({postID, order, updater: req.session.username, notes: JSON.stringify(data), styleChanged, addedEntries, removedEntries, reason: ""})
+                if (permissions.isMod(req.session)) {
+                    if (silent) return
+                }
+
+                const {addedEntries, removedEntries, styleChanged} = functions.compare.parseNoteChanges(notes, data)
+                await sql.history.insertNoteHistory({postID, order, updater: username, notes: JSON.stringify(data), styleChanged, addedEntries, removedEntries, reason: ""})
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -221,54 +227,57 @@ const NoteRoutes = (app: Express) => {
             const post = await sql.post.post(originalPostID)
             if (!post) return void res.status(400).send("Invalid post ID")
             if (post.locked && !permissions.isMod(req.session)) return void res.status(403).send("Unauthorized")
-            postID = await sql.post.insertUnverifiedPost()
+            const username = req.session.username
+            await sql.transaction(async () => {
+                postID = await sql.post.insertUnverifiedPost()
 
-            const {artists, characters, series, tags: newTags} = await serverFunctions.tags.tagCategories(post.tags)
-            let tags = newTags.map((t) => t.tag)
-            let type = post.type
-            let rating = post.rating
-            let style = post.style
-            let source = {
-                title: post.title,
-                englishTitle: post.englishTitle,
-                artist: post.artist,
-                posted: post.posted ? functions.date.formatDate(new Date(post.posted), true) : null,
-                source: post.source,
-                commentary: post.commentary,
-                englishCommentary: post.englishCommentary,
-                bookmarks: post.bookmarks,
-                buyLink: post.buyLink,
-                pixivTags: post.pixivTags,
-                userProfile: post.userProfile,
-                drawingTools: post.drawingTools,
-                sourceImageCount: post.sourceImageCount,
-                mirrors: post.mirrors ? Object.values(post.mirrors).join("\n") : null
-            }
+                const {artists, characters, series, tags: newTags} = await serverFunctions.tags.tagCategories(post.tags)
+                let tags = newTags.map((t) => t.tag)
+                let type = post.type
+                let rating = post.rating
+                let style = post.style
+                let source = {
+                    title: post.title,
+                    englishTitle: post.englishTitle,
+                    artist: post.artist,
+                    posted: post.posted ? functions.date.formatDate(new Date(post.posted), true) : null,
+                    source: post.source,
+                    commentary: post.commentary,
+                    englishCommentary: post.englishCommentary,
+                    bookmarks: post.bookmarks,
+                    buyLink: post.buyLink,
+                    pixivTags: post.pixivTags,
+                    userProfile: post.userProfile,
+                    drawingTools: post.drawingTools,
+                    sourceImageCount: post.sourceImageCount,
+                    mirrors: post.mirrors ? Object.values(post.mirrors).join("\n") : null
+                }
 
-            if (post.parentID) {
-                await sql.post.insertUnverifiedChild(postID, post.parentID)
-            }
+                if (post.parentID) {
+                    await sql.post.insertUnverifiedChild(postID, post.parentID)
+                }
 
-            let {hasOriginal, hasUpscaled} = await serverFunctions.upload.insertImages(postID, {unverified: true, images: post.images, upscaledImages: post.images,
-            characters, imgChanged: true, type, rating, source})
+                let {hasOriginal, hasUpscaled} = await serverFunctions.upload.insertImages(postID, {unverified: true, images: post.images, upscaledImages: post.images,
+                characters, imgChanged: true, type, rating, source})
 
-            await serverFunctions.upload.updatePost(postID, {unverified: true, isNote: true, artists, hasOriginal, hasUpscaled, rating, type, style,
-            source, originalID: originalPostID, reason, parentID: post.parentID, updater: req.session.username, uploader: post.uploader,
-            uploadDate: post.uploadDate})
+                await serverFunctions.upload.updatePost(postID, {unverified: true, isNote: true, artists, hasOriginal, hasUpscaled, rating, type, style,
+                source, originalID: originalPostID, reason, parentID: post.parentID, updater: username, uploader: post.uploader,
+                uploadDate: post.uploadDate})
 
-            await serverFunctions.upload.insertTags(postID, {unverified: true, tags, artists, characters, series, newTags, username: req.session.username})
+                await serverFunctions.upload.insertTags(postID, {unverified: true, tags, artists, characters, series, newTags, username})
 
-            await serverFunctions.upload.updateTagGroups(postID, {unverified: true, oldTagGroups: [], newTagGroups: post.tagGroups})
+                await serverFunctions.upload.updateTagGroups(postID, {unverified: true, oldTagGroups: [], newTagGroups: post.tagGroups})
 
-            const notes = await sql.note.notes(originalPostID, order)
-            let {addedEntries, removedEntries} = functions.compare.parseNoteChanges(notes, data)
-            for (const item of data) {
-                await sql.note.insertUnverifiedNote(postID, originalPostID, req.session.username, order, item.transcript, item.translation, item.x, 
-                item.y, item.width, item.height, item.imageWidth, item.imageHeight, item.imageHash, item.overlay, item.fontSize, item.backgroundColor,
-                item.textColor, item.fontFamily, item.backgroundAlpha, item.bold, item.italic, item.strokeColor, item.strokeWidth, item.breakWord,
-                item.rotation, item.borderRadius, item.character, item.characterTag || null, item.animated, item.startTime, item.duration, item.svg,
-                addedEntries, removedEntries, reason)
-            }
+                const notes = await sql.note.notes(originalPostID, order)
+                let {addedEntries, removedEntries} = functions.compare.parseNoteChanges(notes, data)
+                for (const item of data) {
+                    await sql.note.insertUnverifiedNote(postID, originalPostID, username, order, item.transcript, item.translation, item.x,
+                    item.y, item.width, item.height, item.imageWidth, item.imageHeight, item.imageHash, item.overlay, item.fontSize, item.backgroundColor,
+                    item.textColor, item.fontFamily, item.backgroundAlpha, item.bold, item.italic, item.strokeColor, item.strokeWidth, item.breakWord,
+                    item.rotation, item.borderRadius, item.character, item.characterTag || null, item.animated, item.startTime, item.duration, item.svg,
+                    addedEntries, removedEntries, reason)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -302,13 +311,16 @@ const NoteRoutes = (app: Express) => {
             const post = await sql.post.unverifiedPost(postID)
             if (post?.uploader !== req.session.username && !permissions.isMod(req.session)) return void res.status(403).end()
 
-            const notes = await sql.note.unverifiedNotes(postID, order)
-            let {addedEntries, removedEntries} = functions.compare.parseNoteChanges(notes, data)
+            const username = req.session.username
+            await sql.transaction(async () => {
+                const notes = await sql.note.unverifiedNotes(postID, order)
+                let {addedEntries, removedEntries} = functions.compare.parseNoteChanges(notes, data)
 
-            const originalID = notes.find((note) => note.originalID)?.originalID || ""
+                const originalID = notes.find((note) => note.originalID)?.originalID || ""
 
-            await insertNotes(notes, data, {unverified: true, postID, order, originalID, addedEntries, 
-            removedEntries, reason, username: req.session.username})
+                await insertNotes(notes, data, {unverified: true, postID, order, originalID, addedEntries,
+                removedEntries, reason, username})
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -339,23 +351,25 @@ const NoteRoutes = (app: Express) => {
             if (!unverified) return void res.status(400).send("Bad postID")
             if (!unverified.isNote || unverified.originalID !== originalID) return void res.status(400).send("Bad originalID")
 
-            const notes = await sql.note.notes(originalID, order)
-            await insertNotes(notes, data, {postID: originalID, order, username})
-            
-            const changes = functions.compare.parseNoteChanges(notes, data)
-            await sql.history.insertNoteHistory({postID: originalID, order, updater: username, notes: JSON.stringify(data),
-                ...changes, reason: unverified.reason})
-            await sql.post.deleteUnverifiedPost(postID)
+            await sql.transaction(async () => {
+                const notes = await sql.note.notes(originalID, order)
+                await insertNotes(notes, data, {postID: originalID, order, username})
+
+                const changes = functions.compare.parseNoteChanges(notes, data)
+                await sql.history.insertNoteHistory({postID: originalID, order, updater: username, notes: JSON.stringify(data),
+                    ...changes, reason: unverified.reason})
+                await sql.post.deleteUnverifiedPost(postID)
+
+                let message = `Notes you added on ${functions.config.getDomain()}/post/${originalID} have been approved. Thanks for the contribution!`
+                await serverFunctions.systemMessage(username, "Notice: Notes have been approved", message)
+            })
+
             for (let i = 0; i < unverified.images.length; i++) {
                 const file = functions.link.getImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].filename)
                 const upscaledFile = functions.link.getUpscaledImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].upscaledFilename || unverified.images[i].filename)
                 await serverFunctions.files.deleteUnverifiedFile(file)
                 await serverFunctions.files.deleteUnverifiedFile(upscaledFile)
             }
-
-            let message = `Notes you added on ${functions.config.getDomain()}/post/${originalID} have been approved. Thanks for the contribution!`
-            await serverFunctions.systemMessage(username, "Notice: Notes have been approved", message)
-
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -370,18 +384,20 @@ const NoteRoutes = (app: Express) => {
             if (!permissions.isMod(req.session)) return void res.status(403).end()
             const unverified = await sql.post.unverifiedPost(postID)
             if (!unverified) return void res.status(400).send("Bad postID")
-            await sql.post.deleteUnverifiedPost(postID)
+            await sql.transaction(async () => {
+                await sql.post.deleteUnverifiedPost(postID)
+                const unverifiedNotes = await sql.note.unverifiedNotes(postID, order)
+                for (const unverifiedNote of unverifiedNotes) {
+                    await sql.note.deleteUnverifiedNote(unverifiedNote.noteID)
+                }
+            })
+
             for (let i = 0; i < unverified.images.length; i++) {
                 const file = functions.link.getImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].filename)
                 const upscaledFile = functions.link.getUpscaledImagePath(unverified.images[i].type, unverified.postID, unverified.images[i].order, unverified.images[i].upscaledFilename || unverified.images[i].filename)
                 await serverFunctions.files.deleteUnverifiedFile(file)
                 await serverFunctions.files.deleteUnverifiedFile(upscaledFile)
             }
-            const unverifiedNotes = await sql.note.unverifiedNotes(postID, order)
-            for (const unverifiedNote of unverifiedNotes) {
-                await sql.note.deleteUnverifiedNote(unverifiedNote.noteID)
-            }
-
             let message = `Notes you added on ${functions.config.getDomain()}/post/${postID} have been rejected. They might be incorrect.`
             // await serverFunctions.systemMessage(username, "Notice: Notes have been rejected", message)
             

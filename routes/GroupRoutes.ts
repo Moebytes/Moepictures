@@ -35,78 +35,78 @@ const modLimiter = rateLimit({
 })
 
 export const addToGroup = async (postIDs: string[], name: string, username: string, date: string, remap = false) => {
-    const slug = functions.post.generateSlug(name.trim())
+    await sql.transaction(async () => {
+        const slug = functions.post.generateSlug(name.trim())
 
-    const posts = await sql.search.posts(postIDs.filter(Boolean))
-    if (!posts.length) return
+        const posts = await sql.search.posts(postIDs.filter(Boolean))
+        if (!posts.length) return
 
-    let group = await sql.group.group(slug)
-    let groupID = group?.groupID || ""
-    if (!groupID) {
-        try {
+        let group = await sql.group.group(slug)
+        let groupID = group?.groupID
+        if (!groupID) {
             groupID = await sql.group.insertGroup(username, name.trim(), slug, posts[0].rating)
-        } catch {
-            // it's an orphan group with no posts, so group.group() failed
-            const groups = await sql.group.postlessGroups([name.trim()])
-            group = groups.find((g) => g.name === name.trim()) as any
-            if (group) {
+            if (!groupID) {
+                // it's an orphan group with no posts, so group.group() failed
+                const groups = await sql.group.postlessGroups([name.trim()])
+                group = groups.find((g) => g.name === name.trim()) as any
+                if (!group) throw new Error("Group not found")
                 groupID = group.groupID
                 group.posts = [{order: 1, ...posts[0]}]
             }
         }
-    }
 
-    if (name.trim().toLowerCase().startsWith("pixiv")) {
-        const pixivID = name.match(/\d+/)?.[0]
-        if (pixivID && groupID) {
-            let desc = `https://www.pixiv.net/artworks/${pixivID}`
-            await sql.group.updateGroup(groupID, "description", desc)
+        if (name.trim().toLowerCase().startsWith("pixiv")) {
+            const pixivID = name.match(/\d+/)?.[0]
+            if (pixivID && groupID) {
+                let desc = `https://www.pixiv.net/artworks/${pixivID}`
+                await sql.group.updateGroup(groupID, "description", desc)
+            }
         }
-    }
 
-    if (name.trim().toLowerCase().startsWith("twitter")) {
-        const twitterID = name.match(/\d{10,}/)?.[0]
-        if (twitterID && groupID) {
-            let desc = `https://twitter.com/i/status/${twitterID}`
-            await sql.group.updateGroup(groupID, "description", desc)
+        if (name.trim().toLowerCase().startsWith("twitter")) {
+            const twitterID = name.match(/\d{10,}/)?.[0]
+            if (twitterID && groupID) {
+                let desc = `https://twitter.com/i/status/${twitterID}`
+                await sql.group.updateGroup(groupID, "description", desc)
+            }
         }
-    }
 
-    let existingPosts = group?.posts ?? []
-    let maxOrder = Math.max(0, ...existingPosts.map((post) => post.order))
-    let toAdd = remap ? posts.filter((p) => !existingPosts.some((e) => p.postID === e.postID)) : posts
-    let newRating = functions.reduceHighestRating([...existingPosts, ...toAdd])
-    await sql.group.updateGroup(groupID, "rating", newRating)
+        let existingPosts = group?.posts ?? []
+        let maxOrder = Math.max(0, ...existingPosts.map((post) => post.order))
+        let toAdd = remap ? posts.filter((p) => !existingPosts.some((e) => p.postID === e.postID)) : posts
+        let newRating = functions.reduceHighestRating([...existingPosts, ...toAdd])
+        await sql.group.updateGroup(groupID, "rating", newRating)
 
-    const toInsert = toAdd.map((post, i) => ({postID: post.postID, order: maxOrder + i + 1}))
-    await sql.group.bulkInsertGroupMappings(groupID, toInsert)
-    await sql.group.updateGroup(groupID, "updater", username)
-    await sql.group.updateGroup(groupID, "updatedDate", date)
-    
-    const oldPostIDs = existingPosts.map((p) => p.postID)
-    const newPostIDs = [...existingPosts, ...toAdd].map((p) => p.postID)
-    const addedPosts = newPostIDs.filter((id) => !oldPostIDs.includes(id))
-    const removedPosts = oldPostIDs.filter((id) => !newPostIDs.includes(id))
-    let existingOrders = existingPosts.map((p) => ({postID: p.postID, order: p.order}))
-    let newPosts = [...existingOrders, ...toInsert]
+        const toInsert = toAdd.map((post, i) => ({postID: post.postID, order: maxOrder + i + 1}))
+        await sql.group.bulkInsertGroupMappings(groupID, toInsert)
+        await sql.group.updateGroup(groupID, "updater", username)
+        await sql.group.updateGroup(groupID, "updatedDate", date)
 
-    const groupHistory = await sql.history.groupHistory(groupID)
-    const updated = await sql.group.group(slug) as GroupPosts
-    const changes = functions.compare.parseGroupChanges(group, updated)
+        const oldPostIDs = existingPosts.map((p) => p.postID)
+        const newPostIDs = [...existingPosts, ...toAdd].map((p) => p.postID)
+        const addedPosts = newPostIDs.filter((id) => !oldPostIDs.includes(id))
+        const removedPosts = oldPostIDs.filter((id) => !newPostIDs.includes(id))
+        let existingOrders = existingPosts.map((p) => ({postID: p.postID, order: p.order}))
+        let newPosts = [...existingOrders, ...toInsert]
 
-    if (!groupHistory.length) {
-        let vanilla = (group ?? {}) as unknown as GroupHistory
-        let vanillaUsername = group?.creator ?? username
-        vanilla.date = group?.createDate ?? date
-        let vanillaPosts = vanilla.posts?.map((post) => ({postID: post.postID, order: post.order})) ?? []
-        await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date, 
-        rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
-        await sql.history.insertGroupHistory({username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-        description: updated.description, posts: JSON.stringify(newPosts), orderChanged: true, addedPosts, removedPosts, changes})
-    } else {
-        await sql.history.insertGroupHistory({username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-        description: updated.description, posts: JSON.stringify(newPosts), orderChanged: true, addedPosts, removedPosts, changes})
-    }
+        const groupHistory = await sql.history.groupHistory(groupID)
+        const updated = await sql.group.group(slug) as GroupPosts
+        const changes = functions.compare.parseGroupChanges(group, updated)
+
+        if (!groupHistory.length) {
+            let vanilla = (group ?? {}) as unknown as GroupHistory
+            let vanillaUsername = group?.creator ?? username
+            vanilla.date = group?.createDate ?? date
+            let vanillaPosts = vanilla.posts?.map((post) => ({postID: post.postID, order: post.order})) ?? []
+            await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date,
+            rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
+            await sql.history.insertGroupHistory({username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+            description: updated.description, posts: JSON.stringify(newPosts), orderChanged: true, addedPosts, removedPosts, changes})
+        } else {
+            await sql.history.insertGroupHistory({username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+            description: updated.description, posts: JSON.stringify(newPosts), orderChanged: true, addedPosts, removedPosts, changes})
+        }
+    })
 }
 
 const GroupRoutes = (app: Express) => {
@@ -143,29 +143,31 @@ const GroupRoutes = (app: Express) => {
             if (username && permissions.isMod(req.session)) targetUser = username
             if (group.name === name && group.slug === newSlug 
             && group.description === description) return void res.status(200).send("Success")
-            await sql.group.updateGroupName(group.groupID, targetUser, name, newSlug, description)
+            await sql.transaction(async () => {
+                await sql.group.updateGroupName(group.groupID, targetUser, name, newSlug, description)
 
-            if (permissions.isMod(req.session)) {
-                if (silent) return void res.status(200).send("Success")
-            }
-        
-            const updated = await sql.group.group(newSlug) as GroupPosts
-            const changes = functions.compare.parseGroupChanges(group, updated)
-            const groupHistory = await sql.history.groupHistory(group.groupID)
-            let posts = group.posts.map((post) => ({postID: post.postID, order: post.order}))
-            if (!date) date = new Date().toISOString()
-            if (!groupHistory.length) {
-                let vanilla = group as unknown as GroupHistory
-                let vanillaUsername = group.creator ?? targetUser
-                vanilla.date = group.createDate
-                await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date, 
-                rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
-                await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-                description: updated.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [], changes, reason})
-            } else {
-                await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-                description: updated.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [], changes, reason})
-            }
+                if (permissions.isMod(req.session)) {
+                    if (silent) return
+                }
+
+                const updated = await sql.group.group(newSlug) as GroupPosts
+                const changes = functions.compare.parseGroupChanges(group, updated)
+                const groupHistory = await sql.history.groupHistory(group.groupID)
+                let posts = group.posts.map((post) => ({postID: post.postID, order: post.order}))
+                if (!date) date = new Date().toISOString()
+                if (!groupHistory.length) {
+                    let vanilla = group as unknown as GroupHistory
+                    let vanillaUsername = group.creator ?? targetUser
+                    vanilla.date = group.createDate
+                    await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date,
+                    rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
+                    await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+                    description: updated.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [], changes, reason})
+                } else {
+                    await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+                    description: updated.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [], changes, reason})
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -287,33 +289,36 @@ const GroupRoutes = (app: Express) => {
             if (!group) return void res.status(400).send("Invalid group")
             let filteredPosts = group.posts.filter((p) => p.postID !== post.postID)
             let rating = functions.reduceHighestRating(filteredPosts)
-            await sql.group.updateGroup(group.groupID, "rating", rating)
-            await sql.group.deleteGroupPost(group.groupID, postID)
-            if (group.posts.length === 1) {
-                await sql.group.deleteGroup(group.groupID)
-            } else {
-                let targetUser = req.session.username
-                if (username && permissions.isMod(req.session)) targetUser = username
-
-                const groupHistory = await sql.history.groupHistory(group.groupID)
-                const updated = await sql.group.group(slug) as GroupPosts
-                const changes = functions.compare.parseGroupChanges(group, updated)
-                let posts = updated.posts.map((post) => ({postID: post.postID, order: post.order}))
-                if (!date) date = new Date().toISOString()
-                if (!groupHistory.length) {
-                    let vanilla = group as unknown as GroupHistory
-                let vanillaUsername = group.creator ?? targetUser
-                    vanilla.date = group.createDate
-                    let vanillaPosts = vanilla.posts.map((post) => ({postID: post.postID, order: post.order}))
-                    await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date, 
-                    rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
-                    await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-                    description: updated.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [postID], changes})
+            const sessionUsername = req.session.username
+            await sql.transaction(async () => {
+                await sql.group.updateGroup(group.groupID, "rating", rating)
+                await sql.group.deleteGroupPost(group.groupID, postID)
+                if (group.posts.length === 1) {
+                    await sql.group.deleteGroup(group.groupID)
                 } else {
-                    await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-                    description: updated.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [postID], changes})
+                    let targetUser = sessionUsername
+                    if (username && permissions.isMod(req.session)) targetUser = username
+
+                    const groupHistory = await sql.history.groupHistory(group.groupID)
+                    const updated = await sql.group.group(slug) as GroupPosts
+                    const changes = functions.compare.parseGroupChanges(group, updated)
+                    let posts = updated.posts.map((post) => ({postID: post.postID, order: post.order}))
+                    if (!date) date = new Date().toISOString()
+                    if (!groupHistory.length) {
+                        let vanilla = group as unknown as GroupHistory
+                        let vanillaUsername = group.creator ?? targetUser
+                        vanilla.date = group.createDate
+                        let vanillaPosts = vanilla.posts.map((post) => ({postID: post.postID, order: post.order}))
+                        await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date,
+                        rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
+                        await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+                        description: updated.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [postID], changes})
+                    } else {
+                        await sql.history.insertGroupHistory({username: targetUser, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+                        description: updated.description, posts: JSON.stringify(posts), orderChanged: false, addedPosts: [], removedPosts: [postID], changes})
+                    }
                 }
-            }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -361,33 +366,36 @@ const GroupRoutes = (app: Express) => {
             let addedPosts = added.map((p) => p.postID)
             let removedPosts = removed.map((p) => p.postID)
             if (![...toRemove, ...toAdd].length) return void res.status(200).send("Success")
-            await sql.group.bulkDeleteGroupMappings(group.groupID, toRemove)
-            await sql.group.bulkInsertGroupMappings(group.groupID, toAdd)
-            await sql.group.updateGroup(group.groupID, "rating", functions.reduceHighestRating(targetPosts))
-            await sql.group.updateGroup(group.groupID, "updater", req.session.username)
-            await sql.group.updateGroup(group.groupID, "updatedDate", new Date().toISOString())
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.group.bulkDeleteGroupMappings(group.groupID, toRemove)
+                await sql.group.bulkInsertGroupMappings(group.groupID, toAdd)
+                await sql.group.updateGroup(group.groupID, "rating", functions.reduceHighestRating(targetPosts))
+                await sql.group.updateGroup(group.groupID, "updater", username)
+                await sql.group.updateGroup(group.groupID, "updatedDate", new Date().toISOString())
 
-            if (permissions.isMod(req.session)) {
-                if (silent) return void res.status(200).send("Success")
-            }
+                if (permissions.isMod(req.session)) {
+                    if (silent) return
+                }
 
-            const groupHistory = await sql.history.groupHistory(group.groupID)
-            const updated = await sql.group.group(slug) as GroupPosts
-            const changes = functions.compare.parseGroupChanges(group, updated)
-            const date = new Date().toISOString()
-            if (!groupHistory.length) {
-                let vanilla = group as unknown as GroupHistory
-                let vanillaUsername = group.creator ?? req.session.username
-                vanilla.date = group.createDate
-                let vanillaPosts = vanilla.posts.map((post) => ({postID: post.postID, order: post.order}))
-                await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date, 
-                rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
-                await sql.history.insertGroupHistory({username: req.session.username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-                description: updated.description, posts: JSON.stringify(posts), orderChanged: true, addedPosts, removedPosts, changes})
-            } else {
-                await sql.history.insertGroupHistory({username: req.session.username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-                description: updated.description, posts: JSON.stringify(posts), orderChanged: true, addedPosts, removedPosts, changes})
-            }
+                const groupHistory = await sql.history.groupHistory(group.groupID)
+                const updated = await sql.group.group(slug) as GroupPosts
+                const changes = functions.compare.parseGroupChanges(group, updated)
+                const date = new Date().toISOString()
+                if (!groupHistory.length) {
+                    let vanilla = group as unknown as GroupHistory
+                    let vanillaUsername = group.creator ?? username
+                    vanilla.date = group.createDate
+                    let vanillaPosts = vanilla.posts.map((post) => ({postID: post.postID, order: post.order}))
+                    await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date,
+                    rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
+                    await sql.history.insertGroupHistory({username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+                    description: updated.description, posts: JSON.stringify(posts), orderChanged: true, addedPosts, removedPosts, changes})
+                } else {
+                    await sql.history.insertGroupHistory({username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+                    description: updated.description, posts: JSON.stringify(posts), orderChanged: true, addedPosts, removedPosts, changes})
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -406,41 +414,44 @@ const GroupRoutes = (app: Express) => {
 
             const posts = await sql.search.posts(postIDs)
             let newRating = functions.reduceHighestRating(posts)
-            await sql.group.updateGroup(group.groupID, "rating", newRating)
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.group.updateGroup(group.groupID, "rating", newRating)
 
-            const newPosts = posts.map((post, i) => ({postID: post.postID, order: i + 1}))
-            await sql.group.bulkDeleteGroupMappings(group.groupID, group.posts)
-            await sql.group.bulkInsertGroupMappings(group.groupID, newPosts)
-            await sql.group.updateGroup(group.groupID, "updater", req.session.username)
-            await sql.group.updateGroup(group.groupID, "updatedDate", new Date().toISOString())
+                const newPosts = posts.map((post, i) => ({postID: post.postID, order: i + 1}))
+                await sql.group.bulkDeleteGroupMappings(group.groupID, group.posts)
+                await sql.group.bulkInsertGroupMappings(group.groupID, newPosts)
+                await sql.group.updateGroup(group.groupID, "updater", username)
+                await sql.group.updateGroup(group.groupID, "updatedDate", new Date().toISOString())
 
-            if (permissions.isMod(req.session)) {
-                if (silent) return void res.status(200).send("Success")
-            }
+                if (permissions.isMod(req.session)) {
+                    if (silent) return
+                }
 
-            const oldPostIDs = group.posts.map((p) => p.postID)
-            const newPostIDs = newPosts.map((p) => p.postID)
-            const addedPosts = newPostIDs.filter((id) => !oldPostIDs.includes(id))
-            const removedPosts = oldPostIDs.filter((id) => !newPostIDs.includes(id))
+                const oldPostIDs = group.posts.map((p) => p.postID)
+                const newPostIDs = newPosts.map((p) => p.postID)
+                const addedPosts = newPostIDs.filter((id) => !oldPostIDs.includes(id))
+                const removedPosts = oldPostIDs.filter((id) => !newPostIDs.includes(id))
 
-            const groupHistory = await sql.history.groupHistory(group.groupID)
-            const updated = await sql.group.group(slug) as GroupPosts
-            const changes = functions.compare.parseGroupChanges(group, updated)
-            const date = new Date().toISOString()
+                const groupHistory = await sql.history.groupHistory(group.groupID)
+                const updated = await sql.group.group(slug) as GroupPosts
+                const changes = functions.compare.parseGroupChanges(group, updated)
+                const date = new Date().toISOString()
 
-            if (!groupHistory.length) {
-                let vanilla = group as unknown as GroupHistory
-                let vanillaUsername = group.creator ?? req.session.username
-                vanilla.date = group.createDate
-                let vanillaPosts = vanilla.posts.map((post) => ({postID: post.postID, order: post.order}))
-                await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date, 
-                rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
-                await sql.history.insertGroupHistory({username: req.session.username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-                description: updated.description, posts: JSON.stringify(newPosts), orderChanged: true, addedPosts, removedPosts, changes})
-            } else {
-                await sql.history.insertGroupHistory({username: req.session.username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating, 
-                description: updated.description, posts: JSON.stringify(newPosts), orderChanged: true, addedPosts, removedPosts, changes})
-            }
+                if (!groupHistory.length) {
+                    let vanilla = group as unknown as GroupHistory
+                    let vanillaUsername = group.creator ?? username
+                    vanilla.date = group.createDate
+                    let vanillaPosts = vanilla.posts.map((post) => ({postID: post.postID, order: post.order}))
+                    await sql.history.insertGroupHistory({username: vanillaUsername, groupID: vanilla.groupID, slug: vanilla.slug, name: vanilla.name, date: vanilla.date,
+                    rating: vanilla.rating, description: vanilla.description, posts: JSON.stringify(vanillaPosts), orderChanged: false, addedPosts: [], removedPosts: [], changes})
+                    await sql.history.insertGroupHistory({username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+                    description: updated.description, posts: JSON.stringify(newPosts), orderChanged: true, addedPosts, removedPosts, changes})
+                } else {
+                    await sql.history.insertGroupHistory({username, groupID: updated.groupID, slug: updated.slug, name: updated.name, date, rating: updated.rating,
+                    description: updated.description, posts: JSON.stringify(newPosts), orderChanged: true, addedPosts, removedPosts, changes})
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -487,14 +498,16 @@ const GroupRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!username) return void res.status(400).send("Bad username")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
-            await sql.request.deleteGroupRequest(username, requestID)
-            if (accepted) {
-                let message = `Group request on ${functions.config.getDomain()}/group/${slug} has been approved. Thanks for the contribution!`
-                await serverFunctions.systemMessage(username, "Notice: Group request has been approved", message)
-            } else {
-                let message = `Group request on ${functions.config.getDomain()}/group/${slug} has been rejected. Sorry!`
-                // await serverFunctions.systemMessage(username, "Notice: Group request has been rejected", message)
-            }
+            await sql.transaction(async () => {
+                await sql.request.deleteGroupRequest(username, requestID)
+                if (accepted) {
+                    let message = `Group request on ${functions.config.getDomain()}/group/${slug} has been approved. Thanks for the contribution!`
+                    await serverFunctions.systemMessage(username, "Notice: Group request has been approved", message)
+                } else {
+                    let message = `Group request on ${functions.config.getDomain()}/group/${slug} has been rejected. Sorry!`
+                    // await serverFunctions.systemMessage(username, "Notice: Group request has been rejected", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -557,14 +570,16 @@ const GroupRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!username) return void res.status(400).send("Bad username")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
-            await sql.request.deleteGroupDeleteRequest(username, slug)
-            if (accepted) {
-                let message = `Group deletion request on ${functions.config.getDomain()}/group/${slug} has been approved. Thanks!`
-                await serverFunctions.systemMessage(username, "Notice: Group deletion request has been approved", message)
-            } else {
-                let message = `Group deletion request on ${functions.config.getDomain()}/group/${slug} has been rejected. This group can stay up. Thanks!`
-                // await serverFunctions.systemMessage(username, "Notice: Group deletion request has been rejected", message)
-            }
+            await sql.transaction(async () => {
+                await sql.request.deleteGroupDeleteRequest(username, slug)
+                if (accepted) {
+                    let message = `Group deletion request on ${functions.config.getDomain()}/group/${slug} has been approved. Thanks!`
+                    await serverFunctions.systemMessage(username, "Notice: Group deletion request has been approved", message)
+                } else {
+                    let message = `Group deletion request on ${functions.config.getDomain()}/group/${slug} has been rejected. This group can stay up. Thanks!`
+                    // await serverFunctions.systemMessage(username, "Notice: Group deletion request has been rejected", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -578,14 +593,16 @@ const GroupRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!username) return void res.status(400).send("Bad username")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
-            await sql.request.deleteGroupPostDeleteRequest(username, slug, postID)
-            if (accepted) {
-                let message = `Group post deletion request on ${functions.config.getDomain()}/group/${slug} has been approved. Thanks!`
-                await serverFunctions.systemMessage(username, "Notice: Group post deletion request has been approved", message)
-            } else {
-                let message = `Group post deletion request on ${functions.config.getDomain()}/group/${slug} has been rejected. This post can remain up. Thanks!`
-                // await serverFunctions.systemMessage(username, "Notice: Group post deletion request has been rejected", message)
-            }
+            await sql.transaction(async () => {
+                await sql.request.deleteGroupPostDeleteRequest(username, slug, postID)
+                if (accepted) {
+                    let message = `Group post deletion request on ${functions.config.getDomain()}/group/${slug} has been approved. Thanks!`
+                    await serverFunctions.systemMessage(username, "Notice: Group post deletion request has been approved", message)
+                } else {
+                    let message = `Group post deletion request on ${functions.config.getDomain()}/group/${slug} has been rejected. This post can remain up. Thanks!`
+                    // await serverFunctions.systemMessage(username, "Notice: Group post deletion request has been rejected", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -629,14 +646,16 @@ const GroupRoutes = (app: Express) => {
             if (!req.session.username || !req.session.emailVerified) return void res.status(403).send("Unauthorized")
             if (!username) return void res.status(400).send("Bad username")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
-            await sql.request.deleteGroupEditRequest(username, slug)
-            if (accepted) {
-                let message = `Group edit request on ${functions.config.getDomain()}/group/${slug} has been approved. Thanks for the contribution!`
-                await serverFunctions.systemMessage(username, "Notice: Group edit request has been approved", message)
-            } else {
-                let message = `Group edit request on ${functions.config.getDomain()}/group/${slug} has been rejected. The original group details can stay. Thanks!`
-                // await serverFunctions.systemMessage(username, "Notice: Group edit request has been rejected", message)
-            }
+            await sql.transaction(async () => {
+                await sql.request.deleteGroupEditRequest(username, slug)
+                if (accepted) {
+                    let message = `Group edit request on ${functions.config.getDomain()}/group/${slug} has been approved. Thanks for the contribution!`
+                    await serverFunctions.systemMessage(username, "Notice: Group edit request has been approved", message)
+                } else {
+                    let message = `Group edit request on ${functions.config.getDomain()}/group/${slug} has been rejected. The original group details can stay. Thanks!`
+                    // await serverFunctions.systemMessage(username, "Notice: Group edit request has been rejected", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)

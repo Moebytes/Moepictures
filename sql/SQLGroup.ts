@@ -109,13 +109,13 @@ export default class SQLGroup {
         const query: QueryArrayConfig = {
             text: functions.multiTrim(/*sql*/`
                 INSERT INTO groups ("name", "slug", "rating", "creator", "createDate", "updater", "updatedDate")
-                VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING "groupID"
+                VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT ("name") DO NOTHING RETURNING "groupID"
             `),
             rowMode: "array",
             values: [name, slug, rating, creator, now, creator, now]
         }
         const result = await SQLQuery.run(query)
-        return String(result.flat(Infinity)[0])
+        return result[0]?.[0] as string | undefined
     }
 
     /** Update group name and description. */
@@ -190,26 +190,28 @@ export default class SQLGroup {
 
     /** Delete group post. */
     public static deleteGroupPost = async (groupID: string, postID: string) => {
-        const orderQuery: QueryArrayConfig = {
-            text: /*sql*/`SELECT "group map"."order" FROM "group map" WHERE "group map"."groupID" = $1 AND "group map"."postID" = $2`,
-            rowMode: "array",
-            values: [groupID, postID]
-        }
-        const result = await SQLQuery.run(orderQuery)
-        const deleteOrder = result[0]?.[0]
-        if (!deleteOrder) return
-        
-        const deleteQuery: QueryConfig = {
-            text: /*sql*/`DELETE FROM "group map" WHERE "group map"."groupID" = $1 AND "group map"."postID" = $2`,
-            values: [groupID, postID]
-        }
-        await SQLQuery.run(deleteQuery)
+        await SQLQuery.transaction(async () => {
+            const orderQuery: QueryArrayConfig = {
+                text: /*sql*/`SELECT "group map"."order" FROM "group map" WHERE "group map"."groupID" = $1 AND "group map"."postID" = $2`,
+                rowMode: "array",
+                values: [groupID, postID]
+            }
+            const result = await SQLQuery.run(orderQuery)
+            const deleteOrder = result[0]?.[0]
+            if (!deleteOrder) return
 
-        const decrementQuery: QueryConfig = {
-            text: /*sql*/`UPDATE "group map" SET "order" = "order" - 1 WHERE "groupID" = $1 AND "order" > $2`,
-            values: [groupID, deleteOrder]
-        }
-        await SQLQuery.run(decrementQuery)
+            const deleteQuery: QueryConfig = {
+                text: /*sql*/`DELETE FROM "group map" WHERE "group map"."groupID" = $1 AND "group map"."postID" = $2`,
+                values: [groupID, postID]
+            }
+            await SQLQuery.run(deleteQuery)
+
+            const decrementQuery: QueryConfig = {
+                text: /*sql*/`UPDATE "group map" SET "order" = "order" - 1 WHERE "groupID" = $1 AND "order" > $2`,
+                values: [groupID, deleteOrder]
+            }
+            await SQLQuery.run(decrementQuery)
+        })
     }
 
     /** Bulk insert group mappings. */

@@ -4,7 +4,8 @@
  * Licensed under CC BY-NC 4.0. See license.txt for details. *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-import {Pool, QueryArrayConfig, QueryConfig, types} from "pg"
+import {Pool, PoolClient, QueryArrayConfig, QueryConfig, types} from "pg"
+import {AsyncLocalStorage} from "async_hooks"
 import {pgDump} from "pg-dump-restore"
 import SSH2 from "ssh2-promise"
 import * as Redis from "redis"
@@ -89,6 +90,12 @@ const redis = Redis.createClient({
 
 redis.on("error", (error) => console.error("Redis error:", error.message))
 
+interface Transaction {
+  client: PoolClient | null
+  error?: unknown
+}
+
+const transactions = new AsyncLocalStorage<Transaction>()
 let resourceTables: string[] = []
 
 export default class SQLQuery {
@@ -108,39 +115,78 @@ export default class SQLQuery {
   public static message = SQLMessage
   public static group = SQLGroup
 
+  /** Open a transaction to use the same connection. */
+  public static transaction = async <T>(operation: () => Promise<T>) => {
+    const current = transactions.getStore()
+    if (current) {
+      if (!current.client) throw new Error("Transaction ended")
+      try {
+        return await operation()
+      } catch (error) {
+        current.error = error
+        throw error
+      }
+    }
+
+    const client = await pgPool.connect()
+    const context: Transaction = {client}
+    let discard = false
+    try {
+      await client.query("BEGIN")
+      const result = await transactions.run(context, operation)
+      if ("error" in context) throw context.error
+      context.client = null
+      await client.query("COMMIT")
+      return result
+    } catch (error) {
+      context.client = null
+      try {
+        await client.query("ROLLBACK")
+      } catch {
+        discard = true
+      }
+      throw error
+    } finally {
+      client.release(discard)
+    }
+  }
+
   /** Run an SQL Query */
   public static run = async (query: QueryConfig | QueryArrayConfig | string, cacheEndpoint?: string) => {
+      const transaction = transactions.getStore()
+      if (transaction && !transaction.client) throw new Error("Transaction ended")
       const queryText = typeof query === "string" ? query : query.text ?? ""
-      if (cacheEndpoint && SQLQuery.isCacheableRead(queryText)) {
+      if (!transaction && cacheEndpoint && SQLQuery.isCacheableRead(queryText)) {
         const dependencies = SQLQuery.getQueryTables(queryText)
         if (dependencies.length > 0) {
           const loadFromDatabase = () => SQLQuery.run(query)
           return SQLQuery.cacheRead(cacheEndpoint, query, loadFromDatabase, 300, dependencies)
         }
       }
-      const pgClient = await pgPool.connect()
+      const pgClient = transaction?.client ?? pgPool
       try {
           const result = await pgClient.query(query)
           return result.rows as any
       } catch (error) {
+          if (transaction) transaction.error = error
           console.log(query)
-          return Promise.reject(error)
-      } finally {
-          pgClient.release()
+          throw error
       }
   }
 
   /** Create the Database. */
   public static createDB = async () => {
-    await SQLQuery.run(CreateDB)
-    await SQLQuery.run(DBTriggers)
-    await pgPool.query(CacheInvalidation)
+    await SQLQuery.transaction(async () => {
+      await SQLQuery.run(CreateDB)
+      await SQLQuery.run(DBTriggers)
+      await SQLQuery.run(CacheInvalidation)
+    })
     if (process.env.REDIS !== "off" && !redis.isOpen) redis.connect()
-    resourceTables = await pgPool.query(functions.multiTrim(/*sql*/`
+    resourceTables = await SQLQuery.run(functions.multiTrim(/*sql*/`
         SELECT tablename
         FROM pg_tables WHERE schemaname = 'public'
         AND tablename NOT IN ('server cache', 'sessions')
-    `)).then((result) => result.rows.map((row) => row.tablename as string))
+    `)).then((rows) => rows.map((row) => row.tablename as string))
   }
 
   private static pendingCacheReads = new Map<string, Promise<string>>()
@@ -174,7 +220,7 @@ export default class SQLQuery {
   /** Prioritize a read from the cache. */
   public static cacheRead = async <T>(endpoint: string, params: unknown, load: () => Promise<T>, ttl = 300,
       dependencies = resourceTables) => {
-    if (!redis.isReady) return load()
+    if (transactions.getStore() || !redis.isReady) return load()
     const revision = await SQLQuery.getCacheRevision(dependencies)
     const versionHash = createHash("sha256").update(revision).digest("hex")
     const queryHash = createHash("sha256").update(JSON.stringify([endpoint, params])).digest("hex")
@@ -226,7 +272,7 @@ export default class SQLQuery {
 
   /** Invalidate cache. */
   public static flushCache = async () => {
-    await pgPool.query(/*sql*/`UPDATE "server cache" SET "revision" = gen_random_uuid()::text WHERE "resource" = '*'`)
+    await SQLQuery.run(/*sql*/`UPDATE "server cache" SET "revision" = gen_random_uuid()::text WHERE "resource" = '*'`)
   }
 
   /** Backup the database */

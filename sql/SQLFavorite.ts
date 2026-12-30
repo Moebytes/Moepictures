@@ -130,28 +130,30 @@ export default class SQLFavorite {
 
     /** Delete favgroup post. */
     public static deleteFavgroupPost = async (favgroupID: string, postID: string) => {
-        const orderQuery: QueryArrayConfig = {
-            text: /*sql*/`SELECT "favgroup map"."order" FROM "favgroup map" WHERE "favgroup map"."favgroupID" = $1 AND "favgroup map"."postID" = $2`,
-            rowMode: "array",
-            values: [favgroupID, postID]
-        }
-        const result = await SQLQuery.run(orderQuery)
-        const deleteOrder = result[0]?.[0]
-        if (!deleteOrder) return
+        await SQLQuery.transaction(async () => {
+            const orderQuery: QueryArrayConfig = {
+                text: /*sql*/`SELECT "favgroup map"."order" FROM "favgroup map" WHERE "favgroup map"."favgroupID" = $1 AND "favgroup map"."postID" = $2`,
+                rowMode: "array",
+                values: [favgroupID, postID]
+            }
+            const result = await SQLQuery.run(orderQuery)
+            const deleteOrder = result[0]?.[0]
+            if (!deleteOrder) return
 
-        const deleteQuery: QueryConfig = {
-            text: functions.multiTrim(/*sql*/`
-                DELETE FROM "favgroup map" WHERE "favgroup map"."favgroupID" = $1 AND "favgroup map"."postID" = $2
-            `),
-            values: [favgroupID, postID]
-        }
-        await SQLQuery.run(deleteQuery)
+            const deleteQuery: QueryConfig = {
+                text: functions.multiTrim(/*sql*/`
+                    DELETE FROM "favgroup map" WHERE "favgroup map"."favgroupID" = $1 AND "favgroup map"."postID" = $2
+                `),
+                values: [favgroupID, postID]
+            }
+            await SQLQuery.run(deleteQuery)
 
-        const decrementQuery: QueryConfig = {
-            text: /*sql*/`UPDATE "favgroup map" SET "order" = "order" - 1 WHERE "favgroupID" = $1 AND "order" > $2`,
-            values: [favgroupID, deleteOrder]
-        }
-        await SQLQuery.run(decrementQuery)
+            const decrementQuery: QueryConfig = {
+                text: /*sql*/`UPDATE "favgroup map" SET "order" = "order" - 1 WHERE "favgroupID" = $1 AND "order" > $2`,
+                values: [favgroupID, deleteOrder]
+            }
+            await SQLQuery.run(decrementQuery)
+        })
     }
 
     /** Get post favgroups. */

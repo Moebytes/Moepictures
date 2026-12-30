@@ -18,6 +18,8 @@ test("PUT /api/tag/edit: records aliases and two initial versions", async () => 
     const alice = await client("alice")
     const edit = {tag: "peony", description: "A spring flower", aliases: ["paeonia"], reason: "Add synonym"}
     await alice.put("tag/edit", edit, 403)
+    await contributor.put("tag/edit", {...edit, key: "garden"}, 400)
+    assert.equal((await alice.get("tag?tag=peony")).description, null)
     await contributor.put("tag/edit", edit)
     assert.equal((await alice.get("tag?tag=paeonia")).description, edit.description)
     assert.equal((await alice.get("tag/aliases?aliases=paeonia"))[0].tag, "peony")

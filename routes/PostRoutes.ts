@@ -185,8 +185,10 @@ const PostRoutes = (app: Express) => {
 
             let deletionDate = new Date()
             deletionDate.setDate(deletionDate.getDate() + 30)
-            await sql.post.updatePost(post.postID, "deleted", true)
-            await sql.post.updatePost(post.postID, "deletionDate", deletionDate.toISOString())
+            await sql.transaction(async () => {
+                await sql.post.updatePost(post.postID, "deleted", true)
+                await sql.post.updatePost(post.postID, "deletionDate", deletionDate.toISOString())
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e) 
@@ -221,8 +223,10 @@ const PostRoutes = (app: Express) => {
             const post = await sql.post.post(postID).catch(() => null)
             if (!post) return void res.status(200).send("Doesn't exist")
 
-            await sql.post.updatePost(post.postID, "deleted", false)
-            await sql.post.updatePost(post.postID, "deletionDate", null)
+            await sql.transaction(async () => {
+                await sql.post.updatePost(post.postID, "deleted", false)
+                await sql.post.updatePost(post.postID, "deletionDate", null)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e) 
@@ -255,14 +259,16 @@ const PostRoutes = (app: Express) => {
             const unverified = await sql.post.unverifiedPost(postID)
             if (!unverified) return void res.status(400).send("Bad postID")
 
-            const targetUser = await sql.user.user(unverified.uploader)
-            if (targetUser) {
-                const deletedPosts = functions.util.removeItem(targetUser.deletedPosts || [], postID)
-                await sql.user.updateUser(targetUser.username, "deletedPosts", deletedPosts)
-            }
+            await sql.transaction(async () => {
+                const targetUser = await sql.user.user(unverified.uploader)
+                if (targetUser) {
+                    const deletedPosts = functions.util.removeItem(targetUser.deletedPosts || [], postID)
+                    await sql.user.updateUser(targetUser.username, "deletedPosts", deletedPosts)
+                }
 
-            await sql.post.updateUnverifiedPost(unverified.postID, "deleted", false)
-            await sql.post.updateUnverifiedPost(unverified.postID, "deletionDate", null)
+                await sql.post.updateUnverifiedPost(unverified.postID, "deleted", false)
+                await sql.post.updateUnverifiedPost(unverified.postID, "deletionDate", null)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e) 
@@ -533,14 +539,16 @@ const PostRoutes = (app: Express) => {
             if (!username) return void res.status(400).send("Bad username")
             if (!permissions.isMod(req.session)) return void res.status(403).end()
 
-            await sql.request.deletePostDeleteRequest(username, postID)
-            if (accepted) {
-                let message = `Post deletion request on ${functions.config.getDomain()}/post/${postID} has been approved. Thanks!`
-                await serverFunctions.systemMessage(username, "Notice: Post deletion request has been approved", message)
-            } else {
-                let message = `Post deletion request on ${functions.config.getDomain()}/post/${postID} has been rejected. This post can stay up. Thanks!`
-                // await serverFunctions.systemMessage(username, "Notice: Post deletion request has been rejected", message)
-            }
+            await sql.transaction(async () => {
+                await sql.request.deletePostDeleteRequest(username, postID)
+                if (accepted) {
+                    let message = `Post deletion request on ${functions.config.getDomain()}/post/${postID} has been approved. Thanks!`
+                    await serverFunctions.systemMessage(username, "Notice: Post deletion request has been approved", message)
+                } else {
+                    let message = `Post deletion request on ${functions.config.getDomain()}/post/${postID} has been rejected. This post can stay up. Thanks!`
+                    // await serverFunctions.systemMessage(username, "Notice: Post deletion request has been rejected", message)
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)
@@ -559,11 +567,14 @@ const PostRoutes = (app: Express) => {
             if (!post.deleted) return void res.status(400).send("Post is still pending")
             if (post.appealed) return void res.status(400).send("Cannot appeal again")
 
-            await sql.post.updateUnverifiedPost(post.postID, "appealed", true)
-            await sql.post.updateUnverifiedPost(post.postID, "appealer", req.session.username)
-            await sql.post.updateUnverifiedPost(post.postID, "appealReason", reason)
-            await sql.post.updateUnverifiedPost(post.postID, "deleted", false)
-            await sql.post.updateUnverifiedPost(post.postID, "deletionDate", null)
+            const username = req.session.username
+            await sql.transaction(async () => {
+                await sql.post.updateUnverifiedPost(post.postID, "appealed", true)
+                await sql.post.updateUnverifiedPost(post.postID, "appealer", username)
+                await sql.post.updateUnverifiedPost(post.postID, "appealReason", reason)
+                await sql.post.updateUnverifiedPost(post.postID, "deleted", false)
+                await sql.post.updateUnverifiedPost(post.postID, "deletionDate", null)
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e) 
@@ -600,270 +611,271 @@ const PostRoutes = (app: Express) => {
             let removedTagGroups = [] as string[]
             if (!tagGroups) tagGroups = []
 
-            if (parentEdit) {
-                const updatedDate = new Date().toISOString()
-
-                if (unverified) {
-                    await sql.post.deleteUnverifiedChild(postID)
-                    if (parentID) await sql.post.insertUnverifiedChild(postID, parentID)
-                    await sql.post.bulkUpdateUnverifiedPost(postID, {
-                        parentID: parentID || null,
-                        updatedDate,
-                        updater: req.session.username
-                    })
-                } else {
-                    await sql.post.deleteChild(postID)
-                    if (parentID) await sql.post.insertChild(postID, parentID)
-                    await sql.post.bulkUpdatePost(postID, {
-                        parentID: parentID || null,
-                        updatedDate,
-                        updater: req.session.username
-                    })
-                }
-            } 
-            if (source && sourceEdit) {
-                const updatedDate = new Date().toISOString()
-
-                let newSlug = functions.post.postSlug(source.title, source.englishTitle)
-
-                let oldArtTags = serverFunctions.tags.appendArtToolTags([], post.drawingTools)
-                let newArtTags = serverFunctions.tags.appendArtToolTags([], source?.drawingTools)
-
-                if (unverified) {
-                    await sql.post.bulkUpdateUnverifiedPost(postID, {
-                        title: source.title ? source.title : null,
-                        englishTitle: source.englishTitle ? source.englishTitle : null,
-                        artist: source.artist ? source.artist : null,
-                        posted: source.posted ? source.posted : null,
-                        source: source.source ? source.source : null,
-                        commentary: source.commentary ? source.commentary : null,
-                        englishCommentary: source.englishCommentary ? source.englishCommentary : null,
-                        bookmarks: source.bookmarks ? source.bookmarks : null,
-                        buyLink: source.buyLink ? source.buyLink : null,
-                        pixivTags: source.pixivTags?.length ? source.pixivTags : null,
-                        userProfile: source.userProfile ? source.userProfile : null,
-                        drawingTools: source.drawingTools?.length ? source.drawingTools : null,
-                        sourceImageCount: source.sourceImageCount ? source.sourceImageCount : null,
-                        mirrors: source.mirrors ? functions.post.mirrorsJSON(source.mirrors) : null,
-                        slug: newSlug,
-                        updatedDate,
-                        updater: req.session.username
-                    })
-
-                    await sql.tag.deleteUnverifiedTagMap(postID, oldArtTags)
-                    await sql.tag.insertUnverifiedTagMap(postID, newArtTags)
-                } else {
-                    await sql.post.bulkUpdatePost(postID, {
-                        title: source.title ? source.title : null,
-                        englishTitle: source.englishTitle ? source.englishTitle : null,
-                        artist: source.artist ? source.artist : null,
-                        posted: source.posted ? source.posted : null,
-                        source: source.source ? source.source : null,
-                        commentary: source.commentary ? source.commentary : null,
-                        englishCommentary: source.englishCommentary ? source.englishCommentary : null,
-                        bookmarks: source.bookmarks ? source.bookmarks : null,
-                        buyLink: source.buyLink ? source.buyLink : null,
-                        pixivTags: source.pixivTags?.length ? source.pixivTags : null,
-                        userProfile: source.userProfile ? source.userProfile : null,
-                        drawingTools: source.drawingTools?.length ? source.drawingTools : null,
-                        sourceImageCount: source.sourceImageCount ? source.sourceImageCount : null,
-                        mirrors: source.mirrors ? functions.post.mirrorsJSON(source.mirrors) : null,
-                        slug: newSlug,
-                        updatedDate,
-                        updater: req.session.username
-                    })
-                    await sql.tag.deleteTagMap(postID, oldArtTags)
-                    await sql.tag.insertTagMap(postID, newArtTags)
-                }
-
-                if (post.slug && post.slug !== newSlug) {
-                    try {
-                        await sql.report.insertRedirect(postID, post.slug)
-                    } catch {}
-                }
-            } 
             if (tagEdit) {
                 if (!functions.validation.validType(type)) return void res.status(400).send("Invalid type")
                 if (!functions.validation.validRating(rating)) return void res.status(400).send("Invalid rating")
                 if (!functions.validation.validStyle(style)) return void res.status(400).send("Invalid style")
 
-                if (!functions.util.cleanArray(artists)[0]) artists = ["unknown-artist"]
-                if (!functions.util.cleanArray(series)[0]) series = characters?.includes("original") ? ["no-series"] : ["unknown-series"]
-                if (!functions.util.cleanArray(characters)[0]) characters = ["unknown-character"]
-                if (!functions.util.cleanArray(tags)[0]) tags = ["needs-tags"]
+                const invalidTags = functions.validation.invalidTags(characters ?? [], series ?? [], tags ?? [])
+                if (invalidTags) return void res.status(400).send(invalidTags)
+            }
 
-                let rawTags = `${characters!.join(" ")} ${series!.join(" ")} ${tags!.join(" ")}`
-                if (rawTags.includes("_") || rawTags.includes("/") || rawTags.includes("\\") || rawTags.includes(",")) {
-                    return void res.status(400).send("Invalid characters in tags: , _ / \\")
-                }
+            const username = req.session.username
+            await sql.transaction(async () => {
+                if (parentEdit) {
+                    const updatedDate = new Date().toISOString()
 
-                artists = functions.tag.cleanStringTags(artists, "artists")
-                characters = functions.tag.cleanStringTags(characters, "characters")
-                series = functions.tag.cleanStringTags(series, "series")
-                tags = functions.tag.cleanStringTags(tags, "tags")
-
-                artists = await serverFunctions.tags.applyAliases(artists)
-                characters = await serverFunctions.tags.applyAliases(characters)
-                series = await serverFunctions.tags.applyAliases(series)
-                tags = await serverFunctions.tags.applyAliases(tags)
-
-                for (let i = 0; i < (tagGroups?.length || 0); i++) {
-                    if (tagGroups?.[i]) {
-                        tagGroups[i].tags = functions.tag.cleanStringTags(tagGroups[i].tags, "tags")
+                    if (unverified) {
+                        await sql.post.deleteUnverifiedChild(postID)
+                        if (parentID) await sql.post.insertUnverifiedChild(postID, parentID)
+                        await sql.post.bulkUpdateUnverifiedPost(postID, {
+                            parentID: parentID || null,
+                            updatedDate,
+                            updater: username
+                        })
+                    } else {
+                        await sql.post.deleteChild(postID)
+                        if (parentID) await sql.post.insertChild(postID, parentID)
+                        await sql.post.bulkUpdatePost(postID, {
+                            parentID: parentID || null,
+                            updatedDate,
+                            updater: username
+                        })
                     }
                 }
-    
-                let oldR18 = functions.post.isR18(post.rating)
-                let newR18 = functions.post.isR18(rating)
-                let oldType = post.type 
-                let newType = type
-        
-                const updatedDate = new Date().toISOString()
+                if (source && sourceEdit) {
+                    const updatedDate = new Date().toISOString()
 
-                if (unverified) {
-                    await sql.post.bulkUpdateUnverifiedPost(postID, {
-                        type,
-                        rating, 
-                        style,
-                        updatedDate,
-                        updater: req.session.username
-                    })
-                } else {
-                    await sql.post.bulkUpdatePost(postID, {
-                        type,
-                        rating, 
-                        style,
-                        updatedDate,
-                        updater: req.session.username
-                    })
-                }
-        
-                let oldTagsSet = new Set<string>(post.tags)
-                let newTagsSet = new Set<string>([...artists, ...characters, ...series, ...tags])
-                addedTags = [...newTagsSet].filter((tag) => !oldTagsSet.has(tag)).filter(Boolean)
-                removedTags = [...oldTagsSet].filter((tag) => !newTagsSet.has(tag)).filter(Boolean)
+                    let newSlug = functions.post.postSlug(source.title, source.englishTitle)
 
-                let bulkTagUpdate = [] as BulkTag[]
-                let tagObjectMapping = await serverFunctions.tags.tagMap()
-        
-                for (let i = 0; i < artists.length; i++) {
-                    if (!artists[i]) continue
-                    bulkTagUpdate.push({tag: artists[i], type: "artist", description: "Artist.", image: null, imageHash: null})
-                }
-                
-                for (let i = 0; i < characters.length; i++) {
-                    if (!characters[i]) continue
-                    bulkTagUpdate.push({tag: characters[i], type: "character", description: "Character.", image: null, imageHash: null})
-                }
+                    let oldArtTags = serverFunctions.tags.appendArtToolTags([], post.drawingTools)
+                    let newArtTags = serverFunctions.tags.appendArtToolTags([], source?.drawingTools)
 
-                for (let i = 0; i < series.length; i++) {
-                    if (!series[i]) continue
-                    bulkTagUpdate.push({tag: series[i], type: "series", description: "Series.", image: null, imageHash: null})
-                }
+                    if (unverified) {
+                        await sql.post.bulkUpdateUnverifiedPost(postID, {
+                            title: source.title ? source.title : null,
+                            englishTitle: source.englishTitle ? source.englishTitle : null,
+                            artist: source.artist ? source.artist : null,
+                            posted: source.posted ? source.posted : null,
+                            source: source.source ? source.source : null,
+                            commentary: source.commentary ? source.commentary : null,
+                            englishCommentary: source.englishCommentary ? source.englishCommentary : null,
+                            bookmarks: source.bookmarks ? source.bookmarks : null,
+                            buyLink: source.buyLink ? source.buyLink : null,
+                            pixivTags: source.pixivTags?.length ? source.pixivTags : null,
+                            userProfile: source.userProfile ? source.userProfile : null,
+                            drawingTools: source.drawingTools?.length ? source.drawingTools : null,
+                            sourceImageCount: source.sourceImageCount ? source.sourceImageCount : null,
+                            mirrors: source.mirrors ? functions.post.mirrorsJSON(source.mirrors) : null,
+                            slug: newSlug,
+                            updatedDate,
+                            updater: username
+                        })
 
-                for (let i = 0; i < tags.length; i++) {
-                    if (!tags[i]) continue
-                    if (addedTags.includes(tags[i])) {
-                        bulkTagUpdate.push({tag: tags[i], type: tagObjectMapping[tags[i]]?.type || "tag", description: `${functions.util.toProperCase(tags[i]).replaceAll("-", " ")}.`, image: null, imageHash: null})
+                        await sql.tag.deleteUnverifiedTagMap(postID, oldArtTags)
+                        await sql.tag.insertUnverifiedTagMap(postID, newArtTags)
+                    } else {
+                        await sql.post.bulkUpdatePost(postID, {
+                            title: source.title ? source.title : null,
+                            englishTitle: source.englishTitle ? source.englishTitle : null,
+                            artist: source.artist ? source.artist : null,
+                            posted: source.posted ? source.posted : null,
+                            source: source.source ? source.source : null,
+                            commentary: source.commentary ? source.commentary : null,
+                            englishCommentary: source.englishCommentary ? source.englishCommentary : null,
+                            bookmarks: source.bookmarks ? source.bookmarks : null,
+                            buyLink: source.buyLink ? source.buyLink : null,
+                            pixivTags: source.pixivTags?.length ? source.pixivTags : null,
+                            userProfile: source.userProfile ? source.userProfile : null,
+                            drawingTools: source.drawingTools?.length ? source.drawingTools : null,
+                            sourceImageCount: source.sourceImageCount ? source.sourceImageCount : null,
+                            mirrors: source.mirrors ? functions.post.mirrorsJSON(source.mirrors) : null,
+                            slug: newSlug,
+                            updatedDate,
+                            updater: username
+                        })
+                        await sql.tag.deleteTagMap(postID, oldArtTags)
+                        await sql.tag.insertTagMap(postID, newArtTags)
+                    }
+
+                    if (!unverified && post.slug && post.slug !== newSlug) {
+                        await sql.report.insertRedirect(postID, post.slug)
                     }
                 }
+                if (tagEdit) {
+                    if (!functions.util.cleanArray(artists)[0]) artists = ["unknown-artist"]
+                    if (!functions.util.cleanArray(series)[0]) series = characters?.includes("original") ? ["no-series"] : ["unknown-series"]
+                    if (!functions.util.cleanArray(characters)[0]) characters = ["unknown-character"]
+                    if (!functions.util.cleanArray(tags)[0]) tags = ["needs-tags"]
 
-                await serverFunctions.tags.applyImplications(addedTags, tagObjectMapping, newTagsSet, bulkTagUpdate)
+                    artists = functions.tag.cleanStringTags(artists, "artists")
+                    characters = functions.tag.cleanStringTags(characters, "characters")
+                    series = functions.tag.cleanStringTags(series, "series")
+                    tags = functions.tag.cleanStringTags(tags, "tags")
 
-                addedTags = functions.util.removeDuplicates(addedTags).filter(Boolean)
-                if (unverified) {
-                    await sql.tag.bulkInsertUnverifiedTags(bulkTagUpdate, true)
-                    await sql.tag.deleteUnverifiedTagMap(postID, removedTags)
-                    await sql.tag.insertUnverifiedTagMap(postID, addedTags)
-                    const resultGroups = await serverFunctions.upload.updateTagGroups(postID, {unverified: true, oldTagGroups: post.tagGroups, 
-                        newTagGroups: tagGroups})
-                    addedTagGroups = resultGroups.addedTagGroups
-                    removedTagGroups = resultGroups.removedTagGroups
+                    artists = await serverFunctions.tags.applyAliases(artists)
+                    characters = await serverFunctions.tags.applyAliases(characters)
+                    series = await serverFunctions.tags.applyAliases(series)
+                    tags = await serverFunctions.tags.applyAliases(tags)
+
+                    for (let i = 0; i < (tagGroups?.length || 0); i++) {
+                        if (tagGroups?.[i]) {
+                            tagGroups[i].tags = functions.tag.cleanStringTags(tagGroups[i].tags, "tags")
+                        }
+                    }
+
+                    let oldR18 = functions.post.isR18(post.rating)
+                    let newR18 = functions.post.isR18(rating)
+                    let oldType = post.type
+                    let newType = type
+
+                    const updatedDate = new Date().toISOString()
+
+                    if (unverified) {
+                        await sql.post.bulkUpdateUnverifiedPost(postID, {
+                            type,
+                            rating,
+                            style,
+                            updatedDate,
+                            updater: username
+                        })
+                    } else {
+                        await sql.post.bulkUpdatePost(postID, {
+                            type,
+                            rating,
+                            style,
+                            updatedDate,
+                            updater: username
+                        })
+                    }
+
+                    let oldTagsSet = new Set<string>(post.tags)
+                    let newTagsSet = new Set<string>([...artists, ...characters, ...series, ...tags])
+                    addedTags = [...newTagsSet].filter((tag) => !oldTagsSet.has(tag)).filter(Boolean)
+                    removedTags = [...oldTagsSet].filter((tag) => !newTagsSet.has(tag)).filter(Boolean)
+
+                    let bulkTagUpdate = [] as BulkTag[]
+                    let tagObjectMapping = await serverFunctions.tags.tagMap()
+
+                    for (let i = 0; i < artists.length; i++) {
+                        if (!artists[i]) continue
+                        bulkTagUpdate.push({tag: artists[i], type: "artist", description: "Artist.", image: null, imageHash: null})
+                    }
+
+                    for (let i = 0; i < characters.length; i++) {
+                        if (!characters[i]) continue
+                        bulkTagUpdate.push({tag: characters[i], type: "character", description: "Character.", image: null, imageHash: null})
+                    }
+
+                    for (let i = 0; i < series.length; i++) {
+                        if (!series[i]) continue
+                        bulkTagUpdate.push({tag: series[i], type: "series", description: "Series.", image: null, imageHash: null})
+                    }
+
+                    for (let i = 0; i < tags.length; i++) {
+                        if (!tags[i]) continue
+                        if (addedTags.includes(tags[i])) {
+                            bulkTagUpdate.push({tag: tags[i], type: tagObjectMapping[tags[i]]?.type || "tag", description: `${functions.util.toProperCase(tags[i]).replaceAll("-", " ")}.`, image: null, imageHash: null})
+                        }
+                    }
+
+                    await serverFunctions.tags.applyImplications(addedTags, tagObjectMapping, newTagsSet, bulkTagUpdate)
+
+                    addedTags = functions.util.removeDuplicates(addedTags).filter(Boolean)
+                    if (unverified) {
+                        await sql.tag.bulkInsertUnverifiedTags(bulkTagUpdate, true)
+                        await sql.tag.deleteUnverifiedTagMap(postID, removedTags)
+                        await sql.tag.insertUnverifiedTagMap(postID, addedTags)
+                        const resultGroups = await serverFunctions.upload.updateTagGroups(postID, {unverified: true, oldTagGroups: post.tagGroups,
+                            newTagGroups: tagGroups})
+                        addedTagGroups = resultGroups.addedTagGroups
+                        removedTagGroups = resultGroups.removedTagGroups
+                    } else {
+                        await sql.tag.bulkInsertTags(bulkTagUpdate, username, true)
+                        await sql.tag.deleteTagMap(postID, removedTags)
+                        await sql.tag.insertTagMap(postID, addedTags)
+                        const resultGroups = await serverFunctions.upload.updateTagGroups(postID, {oldTagGroups: post.tagGroups, newTagGroups: tagGroups})
+                        addedTagGroups = resultGroups.addedTagGroups
+                        removedTagGroups = resultGroups.removedTagGroups
+
+                        await serverFunctions.posts.migratePost(post.postID, oldType, newType, oldR18, newR18)
+                    }
+                }
+                if (imageSources !== undefined) {
+                    await serverFunctions.posts.applyImageSources(post.postID, imageSources, unverified)
+                }
+                if (imageLinks !== undefined) {
+                    await serverFunctions.posts.applyImageLinks(post.postID, imageLinks, unverified)
+                }
+
+                if (unverified) return
+
+                if (permissions.isMod(req.session)) {
+                    if (silent) return
+                }
+
+                const updated = await sql.post.post(postID) as PostSearch
+                const updatedCategories = await serverFunctions.tags.tagCategories(updated.tags)
+                updated.artists = updatedCategories.artists.map((a) => a.tag)
+                updated.characters = updatedCategories.characters.map((c) => c.tag)
+                updated.series = updatedCategories.series.map((s) => s.tag)
+                updated.tags = updatedCategories.tags.map((t) => t.tag)
+                const sourceMap = functions.post.imageSourceMap(updated)
+                const linkMap = functions.post.imageLinkMap(updated)
+
+                const changes = functions.compare.parsePostChanges(post, updated)
+
+                const postHistory = await sql.history.postHistory(postID)
+                if (!postHistory.length) {
+                    const vanilla = structuredClone(post) as unknown as PostHistory & Omit<PostFull, "upscaledImages">
+                    vanilla.date = vanilla.uploadDate
+                    const categories = await serverFunctions.tags.tagCategories(vanilla.tags)
+                    vanilla.artists = categories.artists.map((a) => a.tag)
+                    vanilla.characters = categories.characters.map((c) => c.tag)
+                    vanilla.series = categories.series.map((s) => s.tag)
+                    vanilla.tags = categories.tags.map((t) => t.tag)
+                    let vanillaImages = [] as string[]
+                    let vanillaUpscaledImages = [] as string[]
+                    for (let i = 0; i < vanilla.images.length; i++) {
+                        vanillaImages.push(functions.link.getImagePath(vanilla.images[i].type, postID, vanilla.images[i].order,
+                            vanilla.images[i].filename))
+                        vanillaUpscaledImages.push(functions.link.getUpscaledImagePath(vanilla.images[i].type, postID,
+                            vanilla.images[i].order, vanilla.images[i].upscaledFilename || vanilla.images[i].filename))
+                    }
+                    await sql.history.insertPostHistory({
+                        post: vanilla, username: vanilla.uploader, images: vanillaImages, upscaledImages: vanillaUpscaledImages,
+                        artists: vanilla.artists, characters: vanilla.characters, series: vanilla.series, tags: vanilla.tags,
+                        addedTags: [], removedTags: [], tagGroups: JSON.stringify(vanilla.tagGroups),
+                        addedTagGroups: [], removedTagGroups: [], imageSources: JSON.stringify(functions.post.imageSourceMap(post)), imageLinks: JSON.stringify(functions.post.imageLinkMap(post)),
+                        imageChanged: false, changes: null, reason})
+                    let images = [] as string[]
+                    let upscaledImages = [] as string[]
+                    for (let i = 0; i < post.images.length; i++) {
+                        images.push(functions.link.getImagePath(post.images[i].type, postID, post.images[i].order, post.images[i].filename))
+                        upscaledImages.push(functions.link.getUpscaledImagePath(post.images[i].type, postID, post.images[i].order, post.images[i].upscaledFilename || post.images[i].filename))
+                    }
+                    await sql.history.insertPostHistory({
+                        post: updated, username, images, upscaledImages,
+                        artists: updated.artists, characters: updated.characters, series: updated.series, tags: updated.tags,
+                        addedTags, removedTags, tagGroups: JSON.stringify(tagGroups),
+                        addedTagGroups, removedTagGroups, imageSources: JSON.stringify(sourceMap), imageLinks: JSON.stringify(linkMap),
+                        imageChanged: false, changes: changes ? JSON.stringify(changes) : null, reason})
                 } else {
-                    await sql.tag.bulkInsertTags(bulkTagUpdate, req.session.username, true)
-                    await sql.tag.deleteTagMap(postID, removedTags)
-                    await sql.tag.insertTagMap(postID, addedTags)
-                    const resultGroups = await serverFunctions.upload.updateTagGroups(postID, {oldTagGroups: post.tagGroups, newTagGroups: tagGroups})
-                    addedTagGroups = resultGroups.addedTagGroups
-                    removedTagGroups = resultGroups.removedTagGroups
-                    
-                    await serverFunctions.posts.migratePost(post.postID, oldType, newType, oldR18, newR18)
+                    let images = [] as string[]
+                    let upscaledImages = [] as string[]
+                    for (let i = 0; i < post.images.length; i++) {
+                        images.push(functions.link.getImagePath(post.images[i].type, postID, post.images[i].order, post.images[i].filename))
+                        upscaledImages.push(functions.link.getUpscaledImagePath(post.images[i].type, postID, post.images[i].order,
+                            post.images[i].upscaledFilename || post.images[i].filename))
+                    }
+                    await sql.history.insertPostHistory({
+                        post: updated, username, images, upscaledImages,
+                        artists: updated.artists, characters: updated.characters, series: updated.series, tags: updated.tags,
+                        addedTags, removedTags, tagGroups: JSON.stringify(tagGroups),
+                        addedTagGroups, removedTagGroups, imageSources: JSON.stringify(sourceMap), imageLinks: JSON.stringify(linkMap),
+                        imageChanged: false, changes: changes ? JSON.stringify(changes) : null, reason})
                 }
-            }
-            if (imageSources !== undefined) {
-                await serverFunctions.posts.applyImageSources(post.postID, imageSources, unverified)
-            }
-            if (imageLinks !== undefined) {
-                await serverFunctions.posts.applyImageLinks(post.postID, imageLinks, unverified)
-            }
-
-            if (unverified) return void res.status(200).send("Success")
-            
-            if (permissions.isMod(req.session)) {
-                if (silent) return void res.status(200).send("Success")
-            }
-
-            const updated = await sql.post.post(postID) as PostSearch
-            const updatedCategories = await serverFunctions.tags.tagCategories(updated.tags)
-            updated.artists = updatedCategories.artists.map((a) => a.tag)
-            updated.characters = updatedCategories.characters.map((c) => c.tag)
-            updated.series = updatedCategories.series.map((s) => s.tag)
-            updated.tags = updatedCategories.tags.map((t) => t.tag)
-            const sourceMap = functions.post.imageSourceMap(updated)
-            const linkMap = functions.post.imageLinkMap(updated)
-
-            const changes = functions.compare.parsePostChanges(post, updated)
-
-            const postHistory = await sql.history.postHistory(postID)
-            if (!postHistory.length) {
-                const vanilla = structuredClone(post) as unknown as PostHistory & Omit<PostFull, "upscaledImages">
-                vanilla.date = vanilla.uploadDate 
-                const categories = await serverFunctions.tags.tagCategories(vanilla.tags)
-                vanilla.artists = categories.artists.map((a) => a.tag)
-                vanilla.characters = categories.characters.map((c) => c.tag)
-                vanilla.series = categories.series.map((s) => s.tag)
-                vanilla.tags = categories.tags.map((t) => t.tag)
-                let vanillaImages = [] as string[]
-                let vanillaUpscaledImages = [] as string[]
-                for (let i = 0; i < vanilla.images.length; i++) {
-                    vanillaImages.push(functions.link.getImagePath(vanilla.images[i].type, postID, vanilla.images[i].order, 
-                        vanilla.images[i].filename))
-                    vanillaUpscaledImages.push(functions.link.getUpscaledImagePath(vanilla.images[i].type, postID, 
-                        vanilla.images[i].order, vanilla.images[i].upscaledFilename || vanilla.images[i].filename))
-                }
-                await sql.history.insertPostHistory({
-                    post: vanilla, username: vanilla.uploader, images: vanillaImages, upscaledImages: vanillaUpscaledImages, 
-                    artists: vanilla.artists, characters: vanilla.characters, series: vanilla.series, tags: vanilla.tags,
-                    addedTags: [], removedTags: [], tagGroups: JSON.stringify(vanilla.tagGroups),
-                    addedTagGroups: [], removedTagGroups: [], imageSources: JSON.stringify(functions.post.imageSourceMap(post)), imageLinks: JSON.stringify(functions.post.imageLinkMap(post)),
-                    imageChanged: false, changes: null, reason})
-                let images = [] as string[]
-                let upscaledImages = [] as string[]
-                for (let i = 0; i < post.images.length; i++) {
-                    images.push(functions.link.getImagePath(post.images[i].type, postID, post.images[i].order, post.images[i].filename))
-                    upscaledImages.push(functions.link.getUpscaledImagePath(post.images[i].type, postID, post.images[i].order, post.images[i].upscaledFilename || post.images[i].filename))
-                }
-                await sql.history.insertPostHistory({
-                    post: updated, username: req.session.username, images, upscaledImages, 
-                    artists: updated.artists, characters: updated.characters, series: updated.series, tags: updated.tags,
-                    addedTags, removedTags, tagGroups: JSON.stringify(tagGroups), 
-                    addedTagGroups, removedTagGroups, imageSources: JSON.stringify(sourceMap), imageLinks: JSON.stringify(linkMap), 
-                    imageChanged: false, changes: changes ? JSON.stringify(changes) : null, reason})
-            } else {
-                let images = [] as string[]
-                let upscaledImages = [] as string[]
-                for (let i = 0; i < post.images.length; i++) {
-                    images.push(functions.link.getImagePath(post.images[i].type, postID, post.images[i].order, post.images[i].filename))
-                    upscaledImages.push(functions.link.getUpscaledImagePath(post.images[i].type, postID, post.images[i].order, 
-                        post.images[i].upscaledFilename || post.images[i].filename))
-                }
-                await sql.history.insertPostHistory({
-                    post: updated, username: req.session.username, images, upscaledImages, 
-                    artists: updated.artists, characters: updated.characters, series: updated.series, tags: updated.tags,
-                    addedTags, removedTags, tagGroups: JSON.stringify(tagGroups), 
-                    addedTagGroups, removedTagGroups, imageSources: JSON.stringify(sourceMap), imageLinks: JSON.stringify(linkMap), 
-                    imageChanged: false, changes: changes ? JSON.stringify(changes) : null, reason})
-            }
+            })
 
             res.status(200).send("Success")
           } catch (e) {
@@ -895,7 +907,6 @@ const PostRoutes = (app: Express) => {
             const post = await sql.post.post(originalPostID)
             if (!post) return void res.status(400).send("Bad postID")
             if (post.locked && !permissions.isMod(req.session)) return void res.status(403).send("Unauthorized")
-            postID = await sql.post.insertUnverifiedPost()
 
             if (!tagEdit) {
                 const categories = await serverFunctions.tags.tagCategories(post.tags)
@@ -952,47 +963,51 @@ const PostRoutes = (app: Express) => {
                 return void res.status(400).send(invalidTags)
             }
     
-            if (parentID) {
-                await sql.post.insertUnverifiedChild(postID, parentID)
-            }
-            
             let artistTags = await Promise.all((artists.map((a) => sql.tag.tag(a)))).then((a) => a.filter((a) => a !== undefined))
             let characterTags = await Promise.all((characters.map((c) => sql.tag.tag(c)))).then((c) => c.filter((c) => c !== undefined))
             let seriesTags = await Promise.all((series.map((s) => sql.tag.tag(s)))).then((s) => s.filter((s) => s !== undefined))
             let newTags = await Promise.all((tags.map((t) => sql.tag.tag(t)))).then((t) => t.filter((t) => t !== undefined))
 
-            let {hasOriginal, hasUpscaled} = await serverFunctions.upload.insertImages(postID, {unverified: true, images: post.images, upscaledImages: post.images,
-            characters: characterTags, imgChanged: true, type, rating, source})
+            const username = req.session.username
+            await sql.transaction(async () => {
+                postID = await sql.post.insertUnverifiedPost()
+                if (parentID) {
+                    await sql.post.insertUnverifiedChild(postID, parentID)
+                }
 
-            await serverFunctions.upload.updatePost(postID, {unverified: true, artists: artistTags, hasOriginal, hasUpscaled, rating, type, style,
-            source, originalID: originalPostID, reason, parentID, updater: req.session.username, uploader: post.uploader,
-            uploadDate: post.uploadDate})
+                let {hasOriginal, hasUpscaled} = await serverFunctions.upload.insertImages(postID, {unverified: true, images: post.images, upscaledImages: post.images,
+                characters: characterTags, imgChanged: true, type, rating, source})
 
-            let {addedTags, removedTags} = await serverFunctions.upload.insertTags(postID, {unverified: true, tags, artists: artistTags, characters: characterTags, 
-            series: seriesTags, newTags, username: req.session.username, originalPost: post})
+                await serverFunctions.upload.updatePost(postID, {unverified: true, artists: artistTags, hasOriginal, hasUpscaled, rating, type, style,
+                source, originalID: originalPostID, reason, parentID, updater: username, uploader: post.uploader,
+                uploadDate: post.uploadDate})
 
-            let {addedTagGroups, removedTagGroups} = await serverFunctions.upload.updateTagGroups(postID, {unverified: true, 
-            oldTagGroups: post.tagGroups, newTagGroups: tagGroups})
+                let {addedTags, removedTags} = await serverFunctions.upload.insertTags(postID, {unverified: true, tags, artists: artistTags, characters: characterTags,
+                series: seriesTags, newTags, username, originalPost: post})
 
-            await serverFunctions.posts.applyImageSources(postID, imageSources, true)
-            await serverFunctions.posts.applyImageLinks(postID, imageLinks, true)
+                let {addedTagGroups, removedTagGroups} = await serverFunctions.upload.updateTagGroups(postID, {unverified: true,
+                oldTagGroups: post.tagGroups, newTagGroups: tagGroups})
 
-            const updated = await sql.post.unverifiedPost(postID) as UnverifiedPost
-            const changes = functions.compare.parsePostChanges(post, updated)
-            
-            await sql.post.bulkUpdateUnverifiedPost(postID, {
-                uploader: post.uploader,
-                uploadDate: post.uploadDate,
-                updater: req.session.username,
-                updatedDate: new Date().toISOString(),
-                addedTags,
-                removedTags,
-                addedTagGroups,
-                removedTagGroups,
-                imageSources: imageSources ? JSON.stringify(imageSources) : null,
-                imageLinks: imageLinks ? JSON.stringify(imageLinks) : null,
-                imageChanged: false,
-                changes
+                await serverFunctions.posts.applyImageSources(postID, imageSources, true)
+                await serverFunctions.posts.applyImageLinks(postID, imageLinks, true)
+
+                const updated = await sql.post.unverifiedPost(postID) as UnverifiedPost
+                const changes = functions.compare.parsePostChanges(post, updated)
+
+                await sql.post.bulkUpdateUnverifiedPost(postID, {
+                    uploader: post.uploader,
+                    uploadDate: post.uploadDate,
+                    updater: username,
+                    updatedDate: new Date().toISOString(),
+                    addedTags,
+                    removedTags,
+                    addedTagGroups,
+                    removedTagGroups,
+                    imageSources: imageSources ? JSON.stringify(imageSources) : null,
+                    imageLinks: imageLinks ? JSON.stringify(imageLinks) : null,
+                    imageChanged: false,
+                    changes
+                })
             })
     
             res.status(200).send("Success")
@@ -1145,12 +1160,14 @@ const PostRoutes = (app: Express) => {
                         const pixelHash = updateHashes ? await serverFunctions.util.pixelHash(newBuffer) : null
                         await serverFunctions.files.uploadUnverifiedFile(newFile, newBuffer)
                         const {imageID} = post.images[i]
-                        await sql.post.updateUnverifiedImage(imageID, "filename", newFilename)
-                        await sql.post.updateUnverifiedImage(imageID, "width", width)
-                        await sql.post.updateUnverifiedImage(imageID, "height", height)
-                        await sql.post.updateUnverifiedImage(imageID, "size", newBuffer.length)
-                        if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
-                        if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        await sql.transaction(async () => {
+                            await sql.post.updateUnverifiedImage(imageID, "filename", newFilename)
+                            await sql.post.updateUnverifiedImage(imageID, "width", width)
+                            await sql.post.updateUnverifiedImage(imageID, "height", height)
+                            await sql.post.updateUnverifiedImage(imageID, "size", newBuffer.length)
+                            if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                            if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        })
                         if (newFile !== file) await serverFunctions.files.deleteUnverifiedFile(file)
                     }
                 }
@@ -1197,12 +1214,14 @@ const PostRoutes = (app: Express) => {
                         const pixelHash = updateHashes ? await serverFunctions.util.pixelHash(newBuffer) : null
                         await serverFunctions.files.uploadUnverifiedFile(newFile, newBuffer)
                         const {imageID} = post.images[i]
-                        await sql.post.updateUnverifiedImage(imageID, "upscaledFilename", newFilename)
-                        await sql.post.updateUnverifiedImage(imageID, "upscaledWidth", width)
-                        await sql.post.updateUnverifiedImage(imageID, "upscaledHeight", height)
-                        await sql.post.updateUnverifiedImage(imageID, "upscaledSize", newBuffer.length)
-                        if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
-                        if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        await sql.transaction(async () => {
+                            await sql.post.updateUnverifiedImage(imageID, "upscaledFilename", newFilename)
+                            await sql.post.updateUnverifiedImage(imageID, "upscaledWidth", width)
+                            await sql.post.updateUnverifiedImage(imageID, "upscaledHeight", height)
+                            await sql.post.updateUnverifiedImage(imageID, "upscaledSize", newBuffer.length)
+                            if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                            if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        })
                         if (newFile !== file) await serverFunctions.files.deleteUnverifiedFile(file)
                     }
                 }
@@ -1266,14 +1285,16 @@ const PostRoutes = (app: Express) => {
                     const pixelHash = updateHashes ? await serverFunctions.util.pixelHash(newBuffer) : null
                     await serverFunctions.files.uploadUnverifiedFile(outputFile, newBuffer)
                     const {imageID} = post.images[i]
-                    await sql.post.updateUnverifiedImage(imageID, "upscaledFilename", newFilename)
-                    await sql.post.updateUnverifiedImage(imageID, "upscaledWidth", width)
-                    await sql.post.updateUnverifiedImage(imageID, "upscaledHeight", height)
-                    await sql.post.updateUnverifiedImage(imageID, "upscaledSize", newBuffer.length)
-                    if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
-                    if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                    await sql.transaction(async () => {
+                        await sql.post.updateUnverifiedImage(imageID, "upscaledFilename", newFilename)
+                        await sql.post.updateUnverifiedImage(imageID, "upscaledWidth", width)
+                        await sql.post.updateUnverifiedImage(imageID, "upscaledHeight", height)
+                        await sql.post.updateUnverifiedImage(imageID, "upscaledSize", newBuffer.length)
+                        if (hash !== null && hash !== undefined) await sql.post.updateUnverifiedImage(imageID, "hash", hash)
+                        if (pixelHash !== null && pixelHash !== undefined) await sql.post.updateUnverifiedImage(imageID, "pixelHash", pixelHash)
+                        await sql.post.updateUnverifiedPost(post.postID, "hasUpscaled", true)
+                    })
                     if (outputFile !== newFile) await serverFunctions.files.deleteUnverifiedFile(newFile)
-                    await sql.post.updateUnverifiedPost(post.postID, "hasUpscaled", true)
                     fs.unlinkSync(tempDest)
                 }
             }
@@ -1568,41 +1589,46 @@ const PostRoutes = (app: Express) => {
             if (!image) return void res.status(400).send("Invalid imageID")
 
             if (unverified) {
-                await sql.post.updateUnverifiedImage(image.imageID, "directLink", directLink)
-                await sql.post.updateUnverifiedImage(image.imageID, "altSource", altSource)
+                await sql.transaction(async () => {
+                    await sql.post.updateUnverifiedImage(image.imageID, "directLink", directLink)
+                    await sql.post.updateUnverifiedImage(image.imageID, "altSource", altSource)
+                })
             } else {
                 const post = await sql.post.post(image.postID)
                 if (!post) return void res.status(400).end()
 
-                await sql.post.updateImage(image.imageID, "directLink", directLink)
-                await sql.post.updateImage(image.imageID, "altSource", altSource)
+                const username = req.session.username
+                await sql.transaction(async () => {
+                    await sql.post.updateImage(image.imageID, "directLink", directLink)
+                    await sql.post.updateImage(image.imageID, "altSource", altSource)
 
-                const updated = await sql.post.post(image.postID)
-                const changes = functions.compare.parsePostChanges(post, updated!)
+                    const updated = await sql.post.post(image.postID)
+                    const changes = functions.compare.parsePostChanges(post, updated!)
 
-                const vanilla = structuredClone(post) as unknown as PostHistory & Omit<PostFull, "upscaledImages">
-                vanilla.date = vanilla.uploadDate
-                const categories = await serverFunctions.tags.tagCategories(vanilla.tags)
-                vanilla.artists = categories.artists.map((a) => a.tag)
-                vanilla.characters = categories.characters.map((c) => c.tag)
-                vanilla.series = categories.series.map((s) => s.tag)
-                vanilla.tags = categories.tags.map((t) => t.tag)
-                let vanillaImages = [] as string[]
-                let vanillaUpscaledImages = [] as string[]
-                for (let i = 0; i < vanilla.images.length; i++) {
-                    vanillaImages.push(functions.link.getImagePath(vanilla.images[i].type, post.postID, vanilla.images[i].order, vanilla.images[i].filename))
-                    vanillaUpscaledImages.push(functions.link.getUpscaledImagePath(vanilla.images[i].type, post.postID, vanilla.images[i].order, vanilla.images[i].upscaledFilename || vanilla.images[i].filename))
-                }
-                const snapshot = {images: vanillaImages, upscaledImages: vanillaUpscaledImages,
-                    artists: vanilla.artists, characters: vanilla.characters, series: vanilla.series, tags: vanilla.tags,
-                    addedTags: [], removedTags: [], tagGroups: JSON.stringify(vanilla.tagGroups),
-                    addedTagGroups: [], removedTagGroups: [], imageChanged: false, reason}
-                if (!await sql.history.postHistory(post.postID, 0, 1).then((rows) => rows.length)) {
-                    await sql.history.insertPostHistory({...snapshot, post: vanilla, username: vanilla.uploader, changes: null,
-                        imageSources: JSON.stringify(functions.post.imageSourceMap(post)), imageLinks: JSON.stringify(functions.post.imageLinkMap(post))})
-                }
-                await sql.history.insertPostHistory({...snapshot, post: updated!, username: req.session.username, changes: JSON.stringify(changes),
-                    imageSources: JSON.stringify(functions.post.imageSourceMap(updated!)), imageLinks: JSON.stringify(functions.post.imageLinkMap(updated!))})
+                    const vanilla = structuredClone(post) as unknown as PostHistory & Omit<PostFull, "upscaledImages">
+                    vanilla.date = vanilla.uploadDate
+                    const categories = await serverFunctions.tags.tagCategories(vanilla.tags)
+                    vanilla.artists = categories.artists.map((a) => a.tag)
+                    vanilla.characters = categories.characters.map((c) => c.tag)
+                    vanilla.series = categories.series.map((s) => s.tag)
+                    vanilla.tags = categories.tags.map((t) => t.tag)
+                    let vanillaImages = [] as string[]
+                    let vanillaUpscaledImages = [] as string[]
+                    for (let i = 0; i < vanilla.images.length; i++) {
+                        vanillaImages.push(functions.link.getImagePath(vanilla.images[i].type, post.postID, vanilla.images[i].order, vanilla.images[i].filename))
+                        vanillaUpscaledImages.push(functions.link.getUpscaledImagePath(vanilla.images[i].type, post.postID, vanilla.images[i].order, vanilla.images[i].upscaledFilename || vanilla.images[i].filename))
+                    }
+                    const snapshot = {images: vanillaImages, upscaledImages: vanillaUpscaledImages,
+                        artists: vanilla.artists, characters: vanilla.characters, series: vanilla.series, tags: vanilla.tags,
+                        addedTags: [], removedTags: [], tagGroups: JSON.stringify(vanilla.tagGroups),
+                        addedTagGroups: [], removedTagGroups: [], imageChanged: false, reason}
+                    if (!await sql.history.postHistory(post.postID, 0, 1).then((rows) => rows.length)) {
+                        await sql.history.insertPostHistory({...snapshot, post: vanilla, username: vanilla.uploader, changes: null,
+                            imageSources: JSON.stringify(functions.post.imageSourceMap(post)), imageLinks: JSON.stringify(functions.post.imageLinkMap(post))})
+                    }
+                    await sql.history.insertPostHistory({...snapshot, post: updated!, username, changes: JSON.stringify(changes),
+                        imageSources: JSON.stringify(functions.post.imageSourceMap(updated!)), imageLinks: JSON.stringify(functions.post.imageLinkMap(updated!))})
+                })
             }
             
             res.status(200).send("Success")
@@ -1632,19 +1658,19 @@ const PostRoutes = (app: Express) => {
                 sourceImageCount: "sourceImageCount", slug: "slug"
             }
             
-            await sql.post.updatePost(postID, columns[column], value)
+            await sql.transaction(async () => {
+                await sql.post.updatePost(postID, columns[column], value)
 
-            if (column === "title" || column === "englishTitle") {
-                let title = column === "title" ? value : post.title
-                let englishTitle = column === "englishTitle" ? value : post.englishTitle
-                let newSlug = functions.post.postSlug(title, englishTitle)
-                if (post.slug && post.slug !== newSlug) {
-                    try {
+                if (column === "title" || column === "englishTitle") {
+                    let title = column === "title" ? value : post.title
+                    let englishTitle = column === "englishTitle" ? value : post.englishTitle
+                    let newSlug = functions.post.postSlug(title, englishTitle)
+                    if (post.slug && post.slug !== newSlug) {
                         await sql.post.updatePost(postID, "slug", newSlug)
                         await sql.report.insertRedirect(postID, post.slug)
-                    } catch {}
+                    }
                 }
-            }
+            })
 
             
             res.status(200).send("Success")
@@ -1689,16 +1715,18 @@ const PostRoutes = (app: Express) => {
             const post = await sql.post.post(postID)
             if (!post) return void res.status(400).send("Invalid postID")
                 
-            if (tags !== undefined) {
-                let tagObjectMapping = await serverFunctions.tags.tagMap(true)
-                tags = await serverFunctions.tags.applyAliases(tags)
-                tags = await serverFunctions.tags.applyImplications(tags, tagObjectMapping)
-                await sql.tag.insertTagMap(postID, tags)
-            }
-            if (tagGroups !== undefined) {
-                await serverFunctions.upload.updateTagGroups(postID, 
-                {oldTagGroups: post.tagGroups, newTagGroups: tagGroups})
-            }
+            await sql.transaction(async () => {
+                if (tags !== undefined) {
+                    let tagObjectMapping = await serverFunctions.tags.tagMap(true)
+                    tags = await serverFunctions.tags.applyAliases(tags)
+                    tags = await serverFunctions.tags.applyImplications(tags, tagObjectMapping)
+                    await sql.tag.insertTagMap(postID, tags)
+                }
+                if (tagGroups !== undefined) {
+                    await serverFunctions.upload.updateTagGroups(postID,
+                    {oldTagGroups: post.tagGroups, newTagGroups: tagGroups})
+                }
+            })
 
             res.status(200).send("Success")
         } catch (e) {
@@ -1715,14 +1743,16 @@ const PostRoutes = (app: Express) => {
             const post = await sql.post.post(postID)
             if (!post) return void res.status(400).send("Invalid postID")
     
-            if (tags !== undefined) {
-                tags = await serverFunctions.tags.applyAliases(tags)
-                await sql.tag.deleteTagMap(postID, tags)
-            }
-            if (tagGroups !== undefined) {
-                await serverFunctions.upload.updateTagGroups(postID, 
-                {oldTagGroups: post.tagGroups, newTagGroups: tagGroups})
-            }
+            await sql.transaction(async () => {
+                if (tags !== undefined) {
+                    tags = await serverFunctions.tags.applyAliases(tags)
+                    await sql.tag.deleteTagMap(postID, tags)
+                }
+                if (tagGroups !== undefined) {
+                    await serverFunctions.upload.updateTagGroups(postID,
+                    {oldTagGroups: post.tagGroups, newTagGroups: tagGroups})
+                }
+            })
             res.status(200).send("Success")
         } catch (e) {
             console.log(e)

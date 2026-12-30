@@ -211,7 +211,7 @@ export default class SQLReport {
     public static insertRedirect = async (postID: string, oldSlug: string) => {
         const now = new Date().toISOString()
         const query: QueryConfig = {
-            text: /*sql*/`INSERT INTO redirects ("postID", "createDate", "oldSlug") VALUES ($1, $2, $3)`,
+            text: /*sql*/`INSERT INTO redirects ("postID", "createDate", "oldSlug") VALUES ($1, $2, $3) ON CONFLICT ("oldSlug") DO NOTHING`,
             values: [postID, now, oldSlug]
         }
         await SQLQuery.run(query)

@@ -82,14 +82,17 @@ const PaymentRoutes = (app: Express) => {
                         return void res.status(200).send(false)
                     }
 
-                    const user = await sql.user.userByAccountToken(transaction.appAccountToken)
+                    const {appAccountToken: accountToken, productId} = transaction
+                    const user = await sql.user.userByAccountToken(accountToken)
                     if (user?.username !== req.session.username) return void res.status(200).send(false)
 
                     if (transaction.revocationDate) {
                         let revocationDate = new Date(transaction.revocationDate!).toISOString()
 
-                        await sql.user.updateUser(user.username, "premium", false)
-                        await sql.user.updateUser(user.username, "premiumExpiration", revocationDate)
+                        await sql.transaction(async () => {
+                            await sql.user.updateUser(user.username, "premium", false)
+                            await sql.user.updateUser(user.username, "premiumExpiration", revocationDate)
+                        })
 
                         return void res.status(200).send(false)
                     }
@@ -97,12 +100,14 @@ const PaymentRoutes = (app: Express) => {
                     if (transaction.expiresDate! > Date.now()) {
                         let premiumExpiration = new Date(transaction.expiresDate!).toISOString()
 
-                        await sql.user.updateUser(user.username, "premium", true)
-                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                        await sql.transaction(async () => {
+                            await sql.user.updateUser(user.username, "premium", true)
+                            await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                        await sql.token.insertSubscription(user.username, transaction.appAccountToken,
-                            transaction.originalTransactionId!, transaction.transactionId!, "ios", 
-                            transaction.productId, premiumExpiration)
+                            await sql.token.insertSubscription(user.username, accountToken,
+                                transaction.originalTransactionId!, transaction.transactionId!, "ios",
+                                productId, premiumExpiration)
+                        })
 
                         return void res.status(200).send(true)
                     }
@@ -121,14 +126,17 @@ const PaymentRoutes = (app: Express) => {
                         return void res.status(200).send(false)
                     }
 
-                    const user = await sql.user.userByAccountToken(transaction.externalAccountIdentifiers?.obfuscatedExternalAccountId)
+                    const accountToken = transaction.externalAccountIdentifiers?.obfuscatedExternalAccountId
+                    const user = await sql.user.userByAccountToken(accountToken)
                     if (user?.username !== req.session.username) return void res.status(200).send(false)
 
                     if (transaction.subscriptionState !== "SUBSCRIPTION_STATE_ACTIVE") {
                         let premiumExpiration = new Date(lineItem.expiryTime!).toISOString()
 
-                        await sql.user.updateUser(user.username, "premium", false)
-                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                        await sql.transaction(async () => {
+                            await sql.user.updateUser(user.username, "premium", false)
+                            await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                        })
 
                         return void res.status(200).send(false)
                     }
@@ -136,13 +144,14 @@ const PaymentRoutes = (app: Express) => {
                     if (Date.parse(lineItem.expiryTime!) > Date.now()) {
                         let premiumExpiration = new Date(lineItem.expiryTime!).toISOString()
 
-                        await sql.user.updateUser(user.username, "premium", true)
-                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                        await sql.transaction(async () => {
+                            await sql.user.updateUser(user.username, "premium", true)
+                            await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                        await sql.token.insertSubscription(user.username, 
-                            transaction.externalAccountIdentifiers?.obfuscatedExternalAccountId,
-                            purchaseToken, lineItem.latestSuccessfulOrderId!, "android", 
-                            lineItem?.offerDetails?.basePlanId!, premiumExpiration)
+                            await sql.token.insertSubscription(user.username,
+                                accountToken, purchaseToken, lineItem.latestSuccessfulOrderId!, "android",
+                                lineItem?.offerDetails?.basePlanId!, premiumExpiration)
+                        })
 
                         return void res.status(200).send(true)
                     }
@@ -180,62 +189,65 @@ const PaymentRoutes = (app: Express) => {
                 return void res.status(200).end()
             }
 
-            const user = await sql.user.userByAccountToken(transaction.appAccountToken)
+            const {appAccountToken: accountToken, productId} = transaction
+            const user = await sql.user.userByAccountToken(accountToken)
             if (!user) return void res.status(200).end()
 
             let premiumExpiration = new Date(transaction.expiresDate!).toISOString()
-            let updateDB = false
+            await sql.transaction(async () => {
+                let updateDB = false
 
-            switch(notification.notificationType) {
-                case "SUBSCRIBED":
-                    await sql.user.updateUser(user.username, "premium", true)
-                    await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                switch(notification.notificationType) {
+                    case "SUBSCRIBED":
+                        await sql.user.updateUser(user.username, "premium", true)
+                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                    const message = `Your account has been upgraded to premium. You can now access all the premium features. Thank you for supporting us!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
-                    await serverFunctions.systemMessage(user.username, "Notice: Your account was upgraded to premium", message)
-                    updateDB = true
-                    break
+                        const message = `Your account has been upgraded to premium. You can now access all the premium features. Thank you for supporting us!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
+                        await serverFunctions.systemMessage(user.username, "Notice: Your account was upgraded to premium", message)
+                        updateDB = true
+                        break
 
-                case "DID_RENEW":
-                    await sql.user.updateUser(user.username, "premium", true)
-                    await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                    case "DID_RENEW":
+                        await sql.user.updateUser(user.username, "premium", true)
+                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                    const renewMsg = `Your premium subscription was renewed. Thanks for your continued support!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
-                    await serverFunctions.systemMessage(user.username, "Notice: Your premium subscription was renewed", renewMsg)
-                    updateDB = true
-                    break
+                        const renewMsg = `Your premium subscription was renewed. Thanks for your continued support!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
+                        await serverFunctions.systemMessage(user.username, "Notice: Your premium subscription was renewed", renewMsg)
+                        updateDB = true
+                        break
 
-                case "EXPIRED":
-                    await sql.user.updateUser(user.username, "premium", false)
-                    await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                    case "EXPIRED":
+                        await sql.user.updateUser(user.username, "premium", false)
+                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                    const expireMsg = `Unfortunately, it seems like your premium membership has expired. We appreciate your time spent as a premium member and we hope that you are interested in renewing it again.`
-                    await serverFunctions.systemMessage(user.username, "Notice: Your premium membership expired", expireMsg)
-                    updateDB = true
-                    break
+                        const expireMsg = `Unfortunately, it seems like your premium membership has expired. We appreciate your time spent as a premium member and we hope that you are interested in renewing it again.`
+                        await serverFunctions.systemMessage(user.username, "Notice: Your premium membership expired", expireMsg)
+                        updateDB = true
+                        break
 
-                case "REFUND":
-                case "REVOKE":
-                    let revocationDate = new Date(transaction.revocationDate!).toISOString()
-                    premiumExpiration = revocationDate
+                    case "REFUND":
+                    case "REVOKE":
+                        let revocationDate = new Date(transaction.revocationDate!).toISOString()
+                        premiumExpiration = revocationDate
 
-                    await sql.user.updateUser(user.username, "premium", false)
-                    await sql.user.updateUser(user.username, "premiumExpiration", revocationDate)
+                        await sql.user.updateUser(user.username, "premium", false)
+                        await sql.user.updateUser(user.username, "premiumExpiration", revocationDate)
 
-                    const revokeMsg = `Unfortunately, it seems like your premium membership was revoked. This could be due to it being refunded.`
-                    await serverFunctions.systemMessage(user.username, "Notice: Your premium membership was revoked", revokeMsg)
-                    updateDB = true
-                    break
-            }
+                        const revokeMsg = `Unfortunately, it seems like your premium membership was revoked. This could be due to it being refunded.`
+                        await serverFunctions.systemMessage(user.username, "Notice: Your premium membership was revoked", revokeMsg)
+                        updateDB = true
+                        break
+                }
 
-            if (updateDB) {
-                await sql.token.insertSubscription(user.username, transaction.appAccountToken,
-                    transaction.originalTransactionId!, transaction.transactionId!, "ios", 
-                    transaction.productId, premiumExpiration)
+                if (updateDB) {
+                    await sql.token.insertSubscription(user.username, accountToken,
+                        transaction.originalTransactionId!, transaction.transactionId!, "ios",
+                        productId, premiumExpiration)
 
-                await sql.token.insertSubscriptionEvent(notification.notificationUUID!,
-                    transaction.originalTransactionId!, "ios", notification.notificationType!)
-            }
+                    await sql.token.insertSubscriptionEvent(notification.notificationUUID!,
+                        transaction.originalTransactionId!, "ios", notification.notificationType!)
+                }
+            })
 
             res.status(200).end()
         } catch (e) {
@@ -281,61 +293,63 @@ const PaymentRoutes = (app: Express) => {
                 return void res.status(200).end()
             }
 
-            const user = await sql.user.userByAccountToken(transaction.externalAccountIdentifiers.obfuscatedExternalAccountId)
+            const accountToken = transaction.externalAccountIdentifiers.obfuscatedExternalAccountId
+            const user = await sql.user.userByAccountToken(accountToken)
             if (!user) return void res.status(200).end()
 
             let premiumExpiration = new Date(lineItem.expiryTime!).toISOString()
-            let updateDB = false
+            await sql.transaction(async () => {
+                let updateDB = false
 
-            switch (notification.notificationType) {
-                case NotificationType.SUBSCRIPTION_PURCHASED:
-                    await sql.user.updateUser(user.username, "premium", true)
-                    await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                switch (notification.notificationType) {
+                    case NotificationType.SUBSCRIPTION_PURCHASED:
+                        await sql.user.updateUser(user.username, "premium", true)
+                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                    const message = `Your account has been upgraded to premium. You can now access all the premium features. Thank you for supporting us!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
-                    await serverFunctions.systemMessage(user.username, "Notice: Your account was upgraded to premium", message)
-                    updateDB = true
-                    break
+                        const message = `Your account has been upgraded to premium. You can now access all the premium features. Thank you for supporting us!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
+                        await serverFunctions.systemMessage(user.username, "Notice: Your account was upgraded to premium", message)
+                        updateDB = true
+                        break
 
-                case NotificationType.SUBSCRIPTION_RECOVERED:
-                case NotificationType.SUBSCRIPTION_RENEWED:
-                    await sql.user.updateUser(user.username, "premium", true)
-                    await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                    case NotificationType.SUBSCRIPTION_RECOVERED:
+                    case NotificationType.SUBSCRIPTION_RENEWED:
+                        await sql.user.updateUser(user.username, "premium", true)
+                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                    const renewMsg = `Your premium subscription was renewed. Thanks for your continued support!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
-                    await serverFunctions.systemMessage(user.username, "Notice: Your premium subscription was renewed", renewMsg)
-                    updateDB = true
-                    break
+                        const renewMsg = `Your premium subscription was renewed. Thanks for your continued support!\n\nYour membership will last until ${functions.date.prettyDate(premiumExpiration, enLocale)}.`
+                        await serverFunctions.systemMessage(user.username, "Notice: Your premium subscription was renewed", renewMsg)
+                        updateDB = true
+                        break
 
-                case NotificationType.SUBSCRIPTION_EXPIRED:
-                case NotificationType.SUBSCRIPTION_ON_HOLD:
-                    await sql.user.updateUser(user.username, "premium", false)
-                    await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                    case NotificationType.SUBSCRIPTION_EXPIRED:
+                    case NotificationType.SUBSCRIPTION_ON_HOLD:
+                        await sql.user.updateUser(user.username, "premium", false)
+                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                    const expireMsg = `Unfortunately, it seems like your premium membership has expired. We appreciate your time spent as a premium member and we hope that you are interested in renewing it again.`
-                    await serverFunctions.systemMessage(user.username, "Notice: Your premium membership expired", expireMsg)
-                    updateDB = true
-                    break
+                        const expireMsg = `Unfortunately, it seems like your premium membership has expired. We appreciate your time spent as a premium member and we hope that you are interested in renewing it again.`
+                        await serverFunctions.systemMessage(user.username, "Notice: Your premium membership expired", expireMsg)
+                        updateDB = true
+                        break
 
-                case NotificationType.SUBSCRIPTION_REVOKED:
-                    await sql.user.updateUser(user.username, "premium", false)
-                    await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
+                    case NotificationType.SUBSCRIPTION_REVOKED:
+                        await sql.user.updateUser(user.username, "premium", false)
+                        await sql.user.updateUser(user.username, "premiumExpiration", premiumExpiration)
 
-                    const revokeMsg = `Unfortunately, it seems like your premium membership was revoked. This could be due to it being refunded.`
-                    await serverFunctions.systemMessage(user.username, "Notice: Your premium membership was revoked", revokeMsg)
-                    updateDB = true
-                    break
-            }
+                        const revokeMsg = `Unfortunately, it seems like your premium membership was revoked. This could be due to it being refunded.`
+                        await serverFunctions.systemMessage(user.username, "Notice: Your premium membership was revoked", revokeMsg)
+                        updateDB = true
+                        break
+                }
 
-            if (updateDB) {
-                await sql.token.insertSubscription(user.username, 
-                    transaction.externalAccountIdentifiers?.obfuscatedExternalAccountId,
-                    purchaseToken, lineItem.latestSuccessfulOrderId!, "android", 
-                    lineItem?.offerDetails?.basePlanId!, premiumExpiration)
+                if (updateDB) {
+                    await sql.token.insertSubscription(user.username,
+                        accountToken, purchaseToken, lineItem.latestSuccessfulOrderId!, "android",
+                        lineItem?.offerDetails?.basePlanId!, premiumExpiration)
 
-                await sql.token.insertSubscriptionEvent(message.messageId, purchaseToken, 
-                    "android", NotificationType[notification.notificationType])
-            }
+                    await sql.token.insertSubscriptionEvent(message.messageId, purchaseToken,
+                        "android", NotificationType[notification.notificationType])
+                }
+            })
 
             res.status(200).end()
         } catch (e) {

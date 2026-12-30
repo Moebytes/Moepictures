@@ -81,6 +81,15 @@ const collection = async () => {
     return {owner, postID, name, read}
 }
 
+test("PUT /api/favgroup/edit: rolls back privacy and name changes when the slug is taken", async () => {
+    const {owner, postID, name, read} = await collection()
+    await owner.post("favgroup/update", {name: "Plants", postIDs: [postID], isPrivate: false})
+    await owner.put("favgroup/edit", {key: name, name: "Plants", isPrivate: true}, 400)
+    const group = await read()
+    assert.equal(group.name, name)
+    assert.equal(group.private, false)
+})
+
 test("POST /api/favorite/toggle: adds and removes a favorite", async () => {
     const alice = await client("alice")
     const postID = await post()
