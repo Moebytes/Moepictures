@@ -42,7 +42,7 @@ Our design is available here: https://www.figma.com/design/f7fQmrcMwfKOGYUnHnXZ0
 
 Make sure that you install the correct major version of our dependencies. Using newer major versions is likely to have breaking changes. 
 
-- Node.js v23: https://nodejs.org/en/
+- Node.js v24: https://nodejs.org/en/
 - Python v3.11: https://www.python.org/
 - PostgreSQL v16: https://www.postgresql.org/
 - Redis v7: https://redis.io/
