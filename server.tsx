@@ -27,6 +27,7 @@ import encryption from "./structures/Encryption"
 import serverFunctions, {keyGenerator, handler, apiKeyLogin, csrfGenerator, csrfProtection} from "./server/ServerFunctions"
 import sql from "./sql/SQLQuery"
 import $2FARoutes from "./routes/2FARoutes"
+import AttestRoutes from "./routes/AttestRoutes"
 import CommentRoutes from "./routes/CommentRoutes"
 import CutenessRoutes from "./routes/CutenessRoutes"
 import FavoriteRoutes from "./routes/FavoriteRoutes"
@@ -50,7 +51,8 @@ const __dirname = path.resolve()
 let getDevDocument: (() => Promise<string>) | undefined
 
 export const app = express() as any
-app.use(cors({credentials: true, origin: true}))
+const attest = process.env.ATTESTATION === "yes"
+app.use(cors({credentials: true, origin: attest ? functions.config.getDomain() : true}))
 app.disable("x-powered-by")
 app.set("trust proxy", "loopback")
 
@@ -96,6 +98,7 @@ app.use("/emojis", express.static(path.join(__dirname, "./assets/emojis"), {maxA
 
 app.use(apiKeyLogin)
 app.use(csrfGenerator)
+if (attest) AttestRoutes(app)
 
 app.post("/api/post/upload", express.json({limit: "300mb"}))
 app.put("/api/post/edit", express.json({limit: "300mb"}))

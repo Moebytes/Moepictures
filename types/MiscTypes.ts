@@ -199,7 +199,17 @@ export interface SplatterOptions {
     clientHeight?: number
 }
 
+export interface AttestVerifyParams {
+    platform: "web" | "ios" | "android"
+    challenge: string
+    token: string
+    keyID?: string 
+    assertion?: boolean
+}
+
 export type MiscGetEndpoint<T extends string> = 
+    T extends "/api/attestation/challenge" ? {params: null, response: {verified: true} |
+        {verified?: false, challenge: string, siteKey: string, projectNumber: string}} :
     T extends "/api/misc/captcha/create" ? {params: {color: string}, response: {captcha: string}} :
     T extends "/api/misc/redirect" ? {params: {url: string}, response: string} :
     T extends "/api/misc/emojis" ? {params: null, response: {[key: string]: string}} :
@@ -208,6 +218,7 @@ export type MiscGetEndpoint<T extends string> =
     never
 
 export type MiscPostEndpoint<T extends string> = 
+    T extends "/api/attestation/verify" ? {params: AttestVerifyParams, response: null} :
     T extends "/api/misc/captcha" ? {params: {captchaResponse: string}, response: null} :
     T extends "/api/misc/saucenao" ? {params: number[], response: SaucenaoResponse[]} :
     T extends "/api/misc/boorulinks" ? {params: {bytes: number[], pixivID: string}, response: string[]} :

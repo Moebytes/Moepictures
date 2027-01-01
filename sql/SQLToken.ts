@@ -229,6 +229,44 @@ export default class SQLToken {
         return result as Promise<IPToken[]>
     }
 
+    /** Insert app attest key. */
+    public static insertAttestKey = async (scope: string, keyID: string, pem: string, receipt: Buffer) => {
+        const query: QueryConfig = {
+            text: functions.multiTrim(/*sql*/`
+                INSERT INTO "app attest keys" ("scope", "id", "pem", "receipt")
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT DO NOTHING RETURNING "id"
+            `),
+            values: [scope, keyID, pem, receipt]
+        }
+        const result = await SQLQuery.run(query)
+        return result.length === 1
+    }
+
+    /** Get app attest key. */
+    public static attestKey = async (scope: string, keyID: string) => {
+        const query: QueryConfig = {
+            text: /*sql*/`SELECT "pem" FROM "app attest keys" WHERE "scope" = $1 AND "id" = $2`,
+            values: [scope, keyID]
+        }
+        const result = await SQLQuery.run(query)
+        return result[0]?.pem as string | undefined
+    }
+
+    /** Incremenet attest counter. */
+    public static updateAttestCounter = async (scope: string, keyID: string, counter: number) => {
+        const query: QueryConfig = {
+            text: functions.multiTrim(/*sql*/`
+                UPDATE "app attest keys" SET "counter" = $3
+                WHERE "scope" = $1 AND "id" = $2 AND "counter" < $3
+                RETURNING "id"
+            `),
+            values: [scope, keyID, counter]
+        }
+        const result = await SQLQuery.run(query)
+        return result.length === 1
+    }
+
     /** Insert api key. */
     public static insertAPIKey = async (username: string, apiKey: string) => {
         let now = new Date().toISOString()

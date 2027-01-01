@@ -254,7 +254,7 @@ export default class SQLQuery {
   /** Set redis cache. */
   public static setCache = async (cacheKey: string, value: unknown, EX = 3600) => {
     if (!redis.isReady) return
-    await redis.set(cacheKey, JSON.stringify(value), {EX}).catch(() => null)
+    return redis.set(cacheKey, JSON.stringify(value), {EX}).catch(() => null)
   }
 
   /** Get redis cache. */
@@ -267,7 +267,7 @@ export default class SQLQuery {
   /** Remove redis cache. */
   public static removeCache = async (cacheKey: string) => {
     if (!redis.isReady) return
-    await redis.del(cacheKey).catch(() => null)
+    return redis.del(cacheKey).catch(() => null)
   }
 
   /** Invalidate cache. */

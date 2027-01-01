@@ -97,6 +97,7 @@ export interface Session extends Require<Omit<User, "password" | "ip">> {
 }
 
 export interface ServerSession extends Partial<Omit<User, "password">> {
+    attestedUntil?: number
     authenticatedAt?: number
     captchaNeeded?: boolean
     previousCaptchaAnswer?: string

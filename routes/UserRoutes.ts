@@ -357,6 +357,7 @@ const UserRoutes = (app: Express) => {
             delete session.captchaAnswer
             delete session.authenticatedAt
             delete session.csrfSecret
+            delete session.attestedUntil
             delete session.ips
 
             serverFunctions.sendEncrypted(session, req, res)
