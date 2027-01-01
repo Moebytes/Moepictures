@@ -79,10 +79,14 @@ export default class ServerAttest {
     }
 
     private static validDistribution = (auth: Buffer, offset: number) => {
-        if (!(auth[32] & 0x80)) return true
+        if (auth.length === offset) return !(auth[32] & 0x80)
         const extensions = this.decode(auth.subarray(offset))
-        const category = extensions.get("apple_validation_category_01")
+        let category = extensions.get("apple_validation_category_01")
         if (category === undefined) return true
+        if (category instanceof Uint8Array) {
+            if (category.length !== 4) return false
+            category = Buffer.from(category).readUInt32LE()
+        }
         return development ? category === 3 : category === 2 || category === 4
     }
 

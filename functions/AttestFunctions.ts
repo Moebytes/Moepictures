@@ -9,7 +9,7 @@ import {GetEndpoint, PostEndpoint} from "../types/Types"
 interface Turnstile {
     render: (element: HTMLElement, options: {
         sitekey: string, action: string, cData: string, callback: (token: string) => void,
-        "error-callback": () => void, "expired-callback": () => void, retry: "never"
+        "error-callback": (code: string) => void, "expired-callback": () => void, retry: "never"
     }) => string
     remove: (widget: string) => void
 }
@@ -51,7 +51,7 @@ export default class AttestFunctions {
         let timer = 0
         try {
             return await new Promise<string>((resolve, reject) => {
-                const fail = () => reject(new Error("Verification failed"))
+                const fail = (code = "timeout") => reject(new Error(`Turnstile failed (${code})`))
                 timer = window.setTimeout(fail, 90000)
                 widget = turnstile.render(container, {
                     sitekey, action: "session", cData: challenge, callback: resolve,
@@ -69,17 +69,23 @@ export default class AttestFunctions {
         const data = await request.challenge()
         if (data.verified) return
         const {challenge, siteKey} = data
+        if (!siteKey || !challenge) throw new Error("Missing Turnstile challenge or site key")
         const token = await this.getToken(siteKey, challenge)
         const result = await request.verify({platform: "web", challenge, token})
-        if (!result.ok) throw new Error("Verification failed")
+        if (!result.ok) throw new Error(`Turnstile verification failed`)
     }
 
     public static verify = (request: AttestRequest) => {
         this.pending ??= this.verifySession(request).catch((error) => {
-            if (window.confirm("Challenge verification failed. Retry?")) window.location.reload()
+            if (window.confirm(`${error.message}. Retry?`)) return this.verifySession(request)
             throw error
-        }).finally(() => {
+        }).then(() => {
             this.pending = null
+        }, (error) => {
+            setTimeout(() => {
+                this.pending = null
+            }, 15000)
+            throw error
         })
         return this.pending
     }

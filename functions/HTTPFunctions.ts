@@ -130,12 +130,15 @@ export default class HTTPFunctions {
                     if (this.lockManager[parsedURL] === request) this.lockManager[parsedURL] = null
                 }
             }
-            if (response.status === 401 && endpoint === "/api/attestation/challenge") {
+            if (endpoint === "/api/attestation/challenge" && response.status === 401) {
                 const publicKey = await localforage.getItem<string>("publicKey")
                 if (publicKey) {
                     await this.post("/api/client-key", {publicKey}, session)
                     response = await this.request(parsedURL, {headers, credentials: "include"})
                 }
+            }
+            if (!response.ok && endpoint === "/api/attestation/challenge") {
+                throw new Error(`Challenge request failed`)
             }
             if (response.status === 404) throw new Error("404")
             if (response.status === 403) throw new Error("403")
