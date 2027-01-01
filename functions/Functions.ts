@@ -5,6 +5,7 @@
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 import AnimationFunctions from "./AnimationFunctions"
+import AttestFunctions from "./AttestFunctions"
 import AudioFunctions from "./AudioFunctions"
 import ByteFunctions from "./ByteFunctions"
 import CacheFunctions from "./CacheFunctions"
@@ -33,6 +34,7 @@ import {PostRating, Post} from "../types/Types"
 
 export default class Functions {
     public static anim = AnimationFunctions
+    public static attest = AttestFunctions
     public static audio = AudioFunctions
     public static byte = ByteFunctions
     public static cache = CacheFunctions

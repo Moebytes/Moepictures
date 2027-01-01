@@ -150,6 +150,10 @@ export default class ServerUtil {
         return crypto.createHash("md5").update(new Uint8Array(buffer)).digest("hex")
     }
 
+    public static sha256 = (data: Buffer | string) => {
+        return crypto.createHash("sha256").update(data).digest()
+    }
+
     public static pixelHash = async (buffer: Buffer) => {
         const pngBuffer = await this.pngBuffer(buffer)
         const rawBuffer = await sharp(pngBuffer, {limitInputPixels: false})

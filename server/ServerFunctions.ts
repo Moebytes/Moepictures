@@ -14,6 +14,7 @@ import encryption from "../structures/Encryption"
 import permissions from "../structures/Permissions"
 import {render} from "@react-email/components"
 import CSRF from "csrf"
+import ServerAttest from "./ServerAttest"
 import ServerFiles from "./ServerFiles"
 import ServerHTTP from "./ServerHTTP"
 import ServerLinks from "./ServerLinks"
@@ -90,6 +91,7 @@ export const csrfGenerator = async (req: Request, res: Response, next: NextFunct
 }
 
 export default class ServerFunctions {
+    public static attest = ServerAttest
     public static files = ServerFiles
     public static http = ServerHTTP
     public static links = ServerLinks

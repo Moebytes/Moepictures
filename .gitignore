@@ -3,6 +3,7 @@
 .ssh
 dump.rdb
 *.pem
+!/assets/certificates/AppleAppAttestationRootCA.pem
 
 # Build folders
 node_modules

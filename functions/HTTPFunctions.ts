@@ -17,9 +17,25 @@ export default class HTTPFunctions {
     public static publicKeyLock = false
     public static lockManager = {} as {[key: string]: Promise<any> | null}
 
+    public static request = async (url: string, options: RequestInit | (() => Promise<Response>)): Promise<Response> => {
+        const send = typeof options === "function" ? options : () => fetch(url, options)
+        const response = await send()
+        if (response.status !== 428 || response.headers.get("X-Attestation") !== "required" ||
+            new URL(url, location.href).origin !== location.origin) {
+                return response
+        }
+        await functions.attest.verify({
+            challenge: () => this.get("/api/attestation/challenge", null, {} as Session),
+            verify: (body) => fetch("/api/attestation/verify", {
+                method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+            })
+        })
+        return send()
+    }
+
     public static getBuffer = async (link: string, headers?: HeadersInit) => {
         try {
-            let buffer = await fetch(link, {headers, credentials: "include"}).then((r) => r.arrayBuffer())
+            let buffer = await this.request(link, {headers, credentials: "include"}).then((r) => r.arrayBuffer())
             return buffer
         } catch {
             return new ArrayBuffer(0)
@@ -28,7 +44,7 @@ export default class HTTPFunctions {
     
     public static postBuffer = async (link: string, data: unknown, session: Session, moreHeaders?: {[key: string]: string}) => {
         const headers = {"Content-Type": "application/json", "x-csrf-token": session.csrfToken, ...moreHeaders}
-        return fetch(link, {method: "POST", headers, credentials: "include", body: JSON.stringify(data)}).then((r) => r.arrayBuffer())
+        return this.request(link, {method: "POST", headers, credentials: "include", body: JSON.stringify(data)}).then((r) => r.arrayBuffer())
     }
 
     public static refreshKeys = async () => {
@@ -88,7 +104,8 @@ export default class HTTPFunctions {
         const headers = {"x-csrf-token": session.csrfToken}
 
         let cacheKey = `${endpoint}_${JSON.stringify(params)}`
-        if ((params as PostSearchParams)?.sort !== "random") {
+        const cacheable = endpoint !== "/api/attestation/challenge" && (params as PostSearchParams)?.sort !== "random"
+        if (cacheable) {
             let cachedResponse = functions.cache.cachedResponses.get(cacheKey)
             if (cachedResponse && Date.now() < cachedResponse.expires) {
                 return cachedResponse.data as GetEndpoint<T>["response"]
@@ -101,16 +118,23 @@ export default class HTTPFunctions {
             let response: Response
             let parsedURL = functions.util.parseURLParams(endpoint, params)
             if (noLock) {
-                response = await fetch(parsedURL, {headers, credentials: "include"})
+                response = await this.request(parsedURL, {headers, credentials: "include"})
             } else {
                 if (!this.lockManager[parsedURL]) {
-                    this.lockManager[parsedURL] = fetch(parsedURL, {headers, credentials: "include"})
+                    this.lockManager[parsedURL] = this.request(parsedURL, {headers, credentials: "include"})
                 }
                 const request = this.lockManager[parsedURL]!
                 try {
                     response = await request
                 } finally {
                     if (this.lockManager[parsedURL] === request) this.lockManager[parsedURL] = null
+                }
+            }
+            if (response.status === 401 && endpoint === "/api/attestation/challenge") {
+                const publicKey = await localforage.getItem<string>("publicKey")
+                if (publicKey) {
+                    await this.post("/api/client-key", {publicKey}, session)
+                    response = await this.request(parsedURL, {headers, credentials: "include"})
                 }
             }
             if (response.status === 404) throw new Error("404")
@@ -124,20 +148,20 @@ export default class HTTPFunctions {
                 if (!compressed?.byteLength) throw new Error("Failed to decrypt gzip response")
                 const stream = new Blob([new Uint8Array(compressed)]).stream().pipeThrough(new DecompressionStream("gzip"))
                 const data = await new Response(stream).json()
-                functions.cache.cachedResponses.set(cacheKey, {data, expires: Date.now() + functions.cache.cacheDuration})
+                if (cacheable) functions.cache.cachedResponses.set(cacheKey, {data, expires: Date.now() + functions.cache.cacheDuration})
                 return data as GetEndpoint<T>["response"]
             }
 
             const json = functions.http.arrayBufferToJSON(arrayBuffer)
             if (json !== null) {
-                functions.cache.cachedResponses.set(cacheKey, {data: json, expires: Date.now() + functions.cache.cacheDuration})
+                if (cacheable) functions.cache.cachedResponses.set(cacheKey, {data: json, expires: Date.now() + functions.cache.cacheDuration})
                 return json as GetEndpoint<T>["response"]
             }
             let decrypted = decryption.decryptAPI(arrayBuffer, privateKey, serverPublicKey, session)?.toString()
             try {
                 decrypted = JSON.parse(decrypted!)
             } catch {}
-            functions.cache.cachedResponses.set(cacheKey, {data: decrypted, expires: Date.now() + functions.cache.cacheDuration})
+            if (cacheable) functions.cache.cachedResponses.set(cacheKey, {data: decrypted, expires: Date.now() + functions.cache.cacheDuration})
             return decrypted as GetEndpoint<T>["response"]
         } catch (err: any) {
             if (err.message.includes("No public key")) this.refreshKeys()
@@ -150,7 +174,7 @@ export default class HTTPFunctions {
         const headers = {"Content-Type": "application/json", "x-csrf-token": session.csrfToken}
         try {
             let body = data ? JSON.stringify(data) : null
-            let response = await fetch(endpoint, {method: "POST", headers, credentials: "include", body})
+            let response = await this.request(endpoint, {method: "POST", headers, credentials: "include", body})
             let text = await response.text()
             if (!response.ok) throw new Error(text)
             try {
@@ -165,27 +189,24 @@ export default class HTTPFunctions {
     public static postForm = async <T extends string>(endpoint: T, data: PostEndpoint<T>["params"], session: Session, 
         setSessionFlag?: (value: boolean) => void, onProgress?: (value: number) => void) => {
         const body = data as FormData
-        let text: string
-        if (onProgress) {
-            text = await new Promise<string>((resolve, reject) => {
-                const xhr = new XMLHttpRequest()
-                xhr.open("POST", endpoint)
-                xhr.withCredentials = true
-                xhr.setRequestHeader("x-csrf-token", session.csrfToken)
-                xhr.upload.onprogress = ({loaded, total}) => {
-                    if (total) onProgress(loaded / total)
-                }
-                xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? 
-                    resolve(xhr.responseText) : reject(new Error(xhr.responseText))
-                xhr.onerror = xhr.onabort = () => reject(new Error("Upload failed"))
-                xhr.send(body)
-            })
-        } else {
-            const headers = {"x-csrf-token": session.csrfToken}
-            const response = await fetch(endpoint, {method: "POST", headers, credentials: "include", body})
-            text = await response.text()
-            if (!response.ok) throw new Error(text)
-        }
+        const headers = {"x-csrf-token": session.csrfToken}
+        const send = () => new Promise<Response>((resolve, reject) => {
+            const xhr = new XMLHttpRequest()
+            xhr.open("POST", endpoint)
+            xhr.withCredentials = true
+            xhr.setRequestHeader("x-csrf-token", session.csrfToken)
+            xhr.upload.onprogress = ({loaded, total}) => {
+                if (total) onProgress?.(loaded / total)
+            }
+            xhr.onload = () => resolve(new Response(xhr.responseText || null, {
+                status: xhr.status, headers: {"X-Attestation": xhr.getResponseHeader("X-Attestation") || ""}
+            }))
+            xhr.onerror = xhr.onabort = () => reject(new Error("Upload failed"))
+            xhr.send(body)
+        })
+        const response = await this.request(endpoint, onProgress ? send : {method: "POST", headers, credentials: "include", body})
+        let text = await response.text()
+        if (!response.ok) throw new Error(text)
         try {
             text = JSON.parse(text)
         } catch {}
@@ -197,7 +218,7 @@ export default class HTTPFunctions {
         const headers = {"Content-Type": "application/json", "x-csrf-token": session.csrfToken}
         try {
             let body = data ? JSON.stringify(data) : null
-            let response = await fetch(endpoint, {method: "PUT", headers, credentials: "include", body})
+            let response = await this.request(endpoint, {method: "PUT", headers, credentials: "include", body})
             let text = await response.text()
             if (!response.ok) throw new Error(text)
             try {
@@ -214,7 +235,7 @@ export default class HTTPFunctions {
         const headers = {"x-csrf-token": session.csrfToken}
         try {
             const parsedURL = functions.util.parseURLParams(endpoint, params)
-            let response = await fetch(parsedURL, {method: "DELETE", headers, credentials: "include"})
+            let response = await this.request(parsedURL, {method: "DELETE", headers, credentials: "include"})
             let text = await response.text()
             if (!response.ok) throw new Error(text)
             try {
